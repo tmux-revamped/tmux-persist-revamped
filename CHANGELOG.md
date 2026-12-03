@@ -1,5 +1,25 @@
 # Changelog
 
+# [2.0.0](https://github.com/tmux-revamped/tmux-persist-revamped/compare/v1.5.3...v2.0.0) (2026-12-03)
+
+
+* feat!: rewrite the plugin in POSIX sh ([38ece2f](https://github.com/tmux-revamped/tmux-persist-revamped/commit/38ece2fad572443d823ffde26f48f36f8c784cc7))
+
+
+### BREAKING CHANGES
+
+* the scripts moved from src/ to bin/persist-revamped.
+An option set to nothing now means its default, where an empty
+interval turned the timed save off and an empty ai_resume turned
+resume off: set them to 0 for that. A default key, C-s or C-r, that
+another binding already holds is skipped and doctor names it. A slot
+name with a slash or a leading dot is refused. merge without a session
+exits 1, where it exited 2. @persist_revamped_worker_pid is now
+@persist_revamped_save_ticker_pid, @tmux_plugin_enable_logging is now
+@persist_revamped_enable_logging, the log folder is
+~/.tmux/persist-revamped-logs, and PERSIST_DRY_RUN,
+PERSIST_FAKE_PANE_CMD and PERSIST_WORKER_SLEEP are gone.
+
 ## [1.5.3](https://github.com/tmux-revamped/tmux-persist-revamped/compare/v1.5.2...v1.5.3) (2026-11-19)
 
 
