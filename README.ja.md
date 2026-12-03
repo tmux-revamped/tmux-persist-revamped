@@ -4,61 +4,66 @@
 
 <strong>tmuxのすべてのセッション、ウィンドウ、ペインを保存し、タイマーで自動保存して、再起動後にすべて復元します。</strong>
 
-[English](README.md) | 日本語 | [简体中文](README.zh-Hans.md) | [繁體中文（香港）](README.zh-HK.md)
+[English](README.md) &nbsp;|&nbsp; 日本語 &nbsp;|&nbsp; [简体中文](README.zh-Hans.md) &nbsp;|&nbsp; [繁體中文（香港）](README.zh-HK.md)
 
-[![family](https://img.shields.io/github/actions/workflow/status/tmux-revamped/tmux-persist-revamped/family.yml?branch=main&style=flat-square&label=family)](https://github.com/tmux-revamped/tmux-persist-revamped/actions/workflows/family.yml)
-[![tests](https://img.shields.io/github/actions/workflow/status/tmux-revamped/tmux-persist-revamped/tests.yml?branch=main&style=flat-square&label=tests)](https://github.com/tmux-revamped/tmux-persist-revamped/actions/workflows/tests.yml)
+[![ci](https://img.shields.io/github/actions/workflow/status/tmux-revamped/tmux-persist-revamped/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/tmux-revamped/tmux-persist-revamped/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/tmux-revamped/tmux-persist-revamped?style=flat-square&label=release)](https://github.com/tmux-revamped/tmux-persist-revamped/releases/latest)
 [![openssf scorecard](https://img.shields.io/ossf-scorecard/github.com/tmux-revamped/tmux-persist-revamped?style=flat-square&label=openssf%20scorecard)](https://scorecard.dev/viewer/?uri=github.com/tmux-revamped/tmux-persist-revamped)
 [![license](https://img.shields.io/github/license/tmux-revamped/tmux-persist-revamped?style=flat-square&label=license)](LICENSE)
 
 <p align="center">
-  <a href="#what-it-does">概要</a> |
-  <a href="#installation">インストール</a> |
-  <a href="#usage">使い方</a> |
-  <a href="#configuration">設定</a> |
-  <a href="#key-bindings">キーバインド</a> |
-  <a href="#how-it-works">仕組み</a>
+  <a href="#クイックスタート"><strong>クイックスタート</strong></a> &nbsp;|&nbsp;
+  <a href="#使い方">使い方</a> &nbsp;|&nbsp;
+  <a href="#how-it-works">仕組み</a> &nbsp;|&nbsp;
+  <a href="#screens">画面</a>
 </p>
 
 </div>
 
-**15分ごとに自動保存します。各スロットの直近5件の保存を残します。設定なしで20種類のプログラムを再起動します。macOSとLinuxでテストしています。**
+<p align="center">
+  <img src="screens/hero.gif" alt="保存したサーバーのセッションを復元し、prefix C-s で保存し、スロットを選び、メニューを開く persist-revamped" width="800">
+</p>
+
+```console
+$ persist-revamped save work
+Saved. 3 windows and 3 panes are in /Users/Shared/demo/home/.local/state/tmux/persist/slots/work.txt.
+$ persist-revamped slots
+work
+$ persist-revamped verify work
+OK   schema version 1
+OK   3 window record(s)
+OK   3 pane record(s)
+```
+
+コマンド **18** 個、設定 **26** 個、タイマー保存のデーモン **1** つ、macOS と Linux、tmux **3.2** 以降。
 
 ---
 
-<a id="what-it-does"></a>
+## クイックスタート
 
-## 概要
+### 前提条件
 
-保存では、サーバー上のすべてのセッション、ウィンドウ、ペインを記録します。記録するのは、ウィンドウの名前、インデックス、レイアウト、ズーム状態、アクティブなウィンドウとペイン、各ペインの作業ディレクトリ、そこで動いているプログラムです。復元ではこの構成を組み直し、各ペインを保存されたディレクトリで開き、再起動リストにあるプログラムをもう一度起動します。
+| ツール | バージョン | 用途 |
+|:---|:---|:---|
+| tmux | 3.2 以降 | ファミリーの下限 |
+| gum | 任意 | `persist-revamped` のメニュー、表、色。ない場合はすべてのコマンドがプレーンテキストで出力します |
+| fzf | 任意 | gum がないときのスロット選択 |
+| launchctl または systemctl | 任意 | macOS または Linux のログインエージェント |
+| bash | 任意 | フックは bash があれば bash で、なければ sh で実行されます |
 
-同じプラグインがタイマーによる自動保存、保存の履歴、名前付きスロットへの環境の退避も行います。ログインエージェントを入れれば、最初の端末を開く前にtmuxサーバーと復元済みの環境が用意されます。
+BSD、GNU、uutils、BusyBox のツールで Linux と macOS 上で動作します。`persist-revamped doctor` がすべてのツールを示し、足りないものを知らせます。
 
-## 必要なもの
+### インストール
 
-| 項目 | バージョンや補足 |
-|:------------|:----------------|
-| tmux | 3.2以降 |
-| bash | 3.2以降。macOS標準の`/bin/bash`で動きます |
-| OS | Apple SiliconとIntelのmacOS、x86_64とarm64のLinux |
-| 基本コマンド | BSD、GNU、uutilsのいずれのcoreutilsでも動きます |
-| `fzf` | 任意。スロットのピッカーに使います |
-| `launchctl`または`systemctl --user` | 任意。macOSまたはLinuxのログインエージェントに使います |
-
-<a id="installation"></a>
-
-## インストール
-
-[TPM](https://github.com/tmux-plugins/tpm)を使う場合は、`~/.tmux.conf`にプラグインを追加して`prefix + I`を押します。
+[TPM](https://github.com/tmux-plugins/tpm) を使う場合は、`~/.tmux.conf` にプラグインを追加して `prefix + I` を押します。
 
 ```tmux
 set -g @plugin 'tmux-revamped/tmux-persist-revamped'
 ```
 
-TPMを使わない場合は、リポジトリをクローンし、`~/.tmux.conf`からエントリーポイントを実行します。
+手動でインストールするには、リポジトリをクローンし、`~/.tmux.conf` からエントリポイントを実行します。
 
-```sh
+```bash
 git clone https://github.com/tmux-revamped/tmux-persist-revamped ~/.tmux/plugins/tmux-persist-revamped
 ```
 
@@ -66,13 +71,19 @@ git clone https://github.com/tmux-revamped/tmux-persist-revamped ~/.tmux/plugins
 run-shell ~/.tmux/plugins/tmux-persist-revamped/persist-revamped.tmux
 ```
 
-<a id="usage"></a>
+クローン内で `make install` を実行すると、`persist-revamped` が `~/.local/bin` に、man ページと補完が `~/.local/share` に入ります。
+
+### 確認
+
+```bash
+~/.tmux/plugins/tmux-persist-revamped/bin/persist-revamped doctor
+```
 
 ## 使い方
 
-`prefix + C-s`で保存し、`prefix + C-r`で最後の保存を復元します。自動保存はプラグインを読み込んだ時点で有効です。
+`prefix + C-s` で保存し、`prefix + C-r` で最後の保存を復元します。タイマー保存はプラグインの読み込み時に始まり、15 分ごとに実行されます。保存は、すべてのセッション、ウィンドウ、ペインについて、名前、番号、レイアウト、ズーム、アクティブなウィンドウとペイン、各ペインのフォルダー、実行中のプログラムを記録します。復元はこのツリーを作り直し、すべてのペインを保存したフォルダーで開き、再実行リストにあるプログラムをもう一度起動します。
 
-サーバーの起動時に復元し、より頻繁に保存する例です。
+サーバーの起動時に復元し、保存の間隔を短くするには次のようにします。
 
 ```tmux
 set -g @persist_revamped_restore_on_start 'on'
@@ -80,123 +91,183 @@ set -g @persist_revamped_interval '5'
 set -g @persist_revamped_processes 'lazygit k9s'
 ```
 
-すべての操作はコマンドとしても使えます。`bash ~/.tmux/plugins/tmux-persist-revamped/src/persist.sh <command>`として実行するか、キーに割り当ててください。
+すべての操作はコマンドでもあるため、キー、ポップアップ、スクリプトは同じコードに届きます。
 
 | コマンド | 動作 |
-|:--------|:-------|
-| `save [slot]` | 今すぐ保存します。スロット名を指定するとそのスロットに保存します |
-| `restore [slot]` | 最後の保存、または指定したスロットを復元します。保存がなければtmuxのメッセージでそう伝えます |
-| `merge <session> [slot]` | 1つのセッションだけを、同じ名前のセッションがない場合に復元します |
+|:---|:---|
+| `apply` | キーを割り当て、イベントフックを設定し、タイマー保存を始めます。エントリポイントが実行します |
+| `save [slot]` | 今すぐ保存します。名前を渡すとそのスロットに保存します |
+| `restore [slot]` | 最後の保存または名前付きスロットを復元します。何も保存がないときは tmux のメッセージで知らせます |
+| `merge session [slot]` | その名前のセッションがないときだけ、そのセッションを復元します |
 | `slots` | 名前付きスロットを一覧表示します |
-| `pick` | fzfで名前付きスロットを選んで復元します。スロットがない場合やfzfがない場合はそう伝えます |
-| `preview [slot]` | 保存のパス、スキーマ、保存元のホーム、ウィンドウとペインの数を表示します |
-| `verify [slot]` | スキーマのヘッダー、レコード数、保存の古さを確認します |
-| `doctor` | 保存ディレクトリ、見つかったツール、停止ファイル、ログインエージェントを報告します |
-| `event` | クローズ時のフックのために、デバウンス期間ごとに1回だけ保存します |
-| `boot-install` | ログインエージェントを書き出して読み込みます |
+| `pick` | gum または fzf でスロットを選んで復元します |
+| `preview [slot]` | ファイル、スキーマ、保存元のホーム、ウィンドウ数とペイン数を表示します |
+| `verify [slot]` | ヘッダー、レコード数、保存の古さを確認します |
+| `auto` | 前回のタイマー保存から間隔が過ぎていれば保存します |
+| `event` | クローズフック用に、デバウンス期間に一度だけ保存します |
+| `daemon` | タイマー保存をフォアグラウンドで実行します |
+| `boot` | サーバーの起動後に一度だけ復元します |
+| `boot-install` | ログインエージェントを書き込んで読み込みます |
 | `boot-uninstall` | ログインエージェントを解除して削除します |
-| `boot-sync` | `@persist_revamped_boot`に合わせてログインエージェントを入れるか外します |
-
-<a id="configuration"></a>
+| `boot-sync` | `@persist_revamped_boot` に合わせてログインエージェントを入れるか外します |
+| `doctor` | このマシンを確認します |
+| `version` | バージョンを表示します |
+| `help` | ヘルプページを表示します |
 
 ## 設定
 
-オプションはプラグインを読み込む前に`~/.tmux.conf`で設定します。
+プラグインを読み込む前に、`~/.tmux.conf` でオプションを設定します。ツールは各オプションを `--scope-socket` のようなダッシュ付きの長いオプションと、`PERSIST_REVAMPED_SCOPE_SOCKET` のような環境変数で受け取ります。コマンドラインが環境変数に、環境変数が tmux オプションに、tmux オプションがデフォルトに優先します。tmux で空に設定したオプションはデフォルトを意味します。
 
-| オプション | 既定値 | 意味 |
-|:-------|:--------|:--------|
-| `@persist_revamped_interval` | `15` | 自動保存の間隔、分単位です。`0`で自動保存を止めます |
-| `@persist_revamped_dir` | `$XDG_STATE_HOME/tmux/persist` | 保存ディレクトリです。`XDG_STATE_HOME`が未設定なら`~/.local/state/tmux/persist`です。先頭の`~`、`$HOME`、`$HOSTNAME`を展開します |
-| `@persist_revamped_scope_socket` | `on` | 既定のソケット以外のサーバーに、それぞれ専用の保存ディレクトリを割り当てます |
-| `@persist_revamped_processes` | 空 | 再起動するプログラムの追加分で、組み込みのリストに加わります。各項目はシェルのglobです |
-| `@persist_revamped_capture_panes` | `off` | `on`で各ペインの表示中のテキストを保存し、復元時に再描画します。末尾の空行は取り除きます |
-| `@persist_revamped_capture_args` | `off` | `on`で各プログラムの完全なコマンドライン、たとえば`vim src/app.ts`を保存して再実行します。シェルのメタ文字や引用符を含む行は、プログラム名だけで再起動します |
-| `@persist_revamped_ai_resume` | `on` | `on`で、ペインが実行していたAIコーディングツールのセッションを再開します。Claude Codeは正確なセッションIDで、Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp、Aiderは最新のセッションで再開します。`off`では通常のプログラムとして再起動します |
-| `@persist_revamped_redact` | 空 | ペインのテキストを決して保存しないプログラムの追加分で、`ssh sudo su vault gpg pass op ssh-add openssl`に加わります |
-| `@persist_revamped_restore_on_start` | `off` | `on`でサーバーの起動時に最後の保存を復元します |
-| `@persist_revamped_halt_file` | `<save dir>/no-restore` | このファイルがある間は、起動時の復元を行いません |
-| `@persist_revamped_boot` | `off` | `on`でログイン時にtmuxサーバーを起動するログインエージェントを入れます |
-| `@persist_revamped_boot_command` | `new-session -d` | ログインエージェントがtmuxに渡す引数です |
-| `@persist_revamped_boot_label` | `tmux-persist-revamped` | launchdのラベル、またはsystemdのユニット名です |
-| `@persist_revamped_boot_grace` | `60` | 起動時の復元のあと、自動保存とイベント保存を行わない秒数です |
-| `@persist_revamped_backups` | `5` | 各スロットの履歴に残す保存の数で、現在の保存を含みます。最小は`1`です |
-| `@persist_revamped_event_debounce` | `0` | 秒数です。`0`より大きいと、セッションやウィンドウを閉じたときに、その期間に最大1回保存します |
-| `@persist_revamped_stale_secs` | `0` | `verify`はこの秒数より古い保存を警告します。`0`で確認を止めます |
-| `@persist_revamped_vim_sessions` | `off` | `on`にすると、ペインのディレクトリに`Session.vim`がある場合、vim、nvim、vi、gvim、mvimを`-S`付きで開き直します |
-| `@persist_revamped_rewrite_home` | `off` | `on`で、保存に記録されたホームディレクトリを復元時に現在のものへ書き換えます。別のマシンへ移した保存に使います |
-| `@persist_revamped_save_key` | `C-s` | 保存するプレフィックスキーです |
-| `@persist_revamped_restore_key` | `C-r` | 復元するプレフィックスキーです |
-| `@persist_revamped_pick_key` | 空 | スロットのピッカーをポップアップで開くプレフィックスキーです。設定するまで割り当てません |
-| `@persist_revamped_pre_save_hook` | 空 | 各保存の前に実行するシェルコマンドです |
-| `@persist_revamped_post_save_hook` | 空 | 保存に成功するたびに実行するシェルコマンドです |
-| `@persist_revamped_pre_restore_hook` | 空 | 各復元の前に実行するシェルコマンドです |
-| `@persist_revamped_post_restore_hook` | 空 | 各復元の後に実行するシェルコマンドです |
+| オプション | デフォルト | 意味 |
+|:---|:---|:---|
+| `@persist_revamped_interval` | `15` | タイマー保存の間隔（分）。`0` でタイマー保存をオフにします |
+| `@persist_revamped_dir` | なし | 保存フォルダー。デフォルトは `$XDG_STATE_HOME/tmux/persist`。先頭の `~` と `$HOME`、`$HOSTNAME` は展開されます |
+| `@persist_revamped_scope_socket` | `on` | デフォルトのソケット以外のサーバーごとに専用のフォルダーを使います |
+| `@persist_revamped_processes` | なし | 組み込みリストに追加して再実行するプログラム。各項目はシェルのグロブです |
+| `@persist_revamped_capture_panes` | `off` | `on` で各ペインの表示テキストを保存し、復元時に描き直します |
+| `@persist_revamped_capture_args` | `off` | `on` で各プログラムのコマンドライン全体を保存して再実行します。シェルのメタ文字や引用符を含む行は、プログラム名だけで再実行されます |
+| `@persist_revamped_ai_resume` | `on` | `on` でペインが実行していた AI コーディングセッションを再開します。Claude Code はセッション ID で、Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp、Aider は最新のセッションで再開します |
+| `@persist_revamped_redact` | なし | ペインのテキストを保存しない追加のプログラム。`ssh sudo su vault gpg pass op ssh-add openssl` に追加されます |
+| `@persist_revamped_restore_on_start` | `off` | `on` でサーバーの起動時に最後の保存を復元します |
+| `@persist_revamped_halt_file` | `<save folder>/no-restore` | このファイルがある間は、起動時の復元をスキップします |
+| `@persist_revamped_boot` | `off` | `on` でログイン時に tmux サーバーを起動するログインエージェントを入れます |
+| `@persist_revamped_boot_command` | `new-session -d` | ログインエージェントが tmux に渡す引数 |
+| `@persist_revamped_boot_label` | `tmux-persist-revamped` | launchd のラベルまたは systemd のユニット名 |
+| `@persist_revamped_boot_grace` | `60` | 起動時の復元のあと、タイマー保存とイベント保存を行わない秒数 |
+| `@persist_revamped_backups` | `5` | 各スロットの履歴に残す保存の数。現在のものを含みます。下限は `1` です |
+| `@persist_revamped_event_debounce` | `0` | 秒数。`0` より大きいと、セッションやウィンドウを閉じたときの保存は期間に一度までになります |
+| `@persist_revamped_stale_secs` | `0` | `verify` がこの秒数より古い保存を警告します。`0` でチェックをオフにします |
+| `@persist_revamped_vim_sessions` | `off` | `on` で、ペインのフォルダーに `Session.vim` があるとき vim、nvim、vi、gvim、mvim を `-S` 付きで開き直します |
+| `@persist_revamped_rewrite_home` | `off` | `on` で保存されたホームフォルダーを現在のものに書き換えます。マシン間で移した保存向けです |
+| `@persist_revamped_save_key` | `C-s` | 保存するプレフィックスキー。`off` で何も割り当てません |
+| `@persist_revamped_restore_key` | `C-r` | 復元するプレフィックスキー。`off` で何も割り当てません |
+| `@persist_revamped_pick_key` | なし | ポップアップでスロット選択を開くプレフィックスキー |
+| `@persist_revamped_pre_save_hook` | なし | 保存の前に毎回実行するシェルコマンド |
+| `@persist_revamped_post_save_hook` | なし | 保存が成功するたびに実行するシェルコマンド |
+| `@persist_revamped_pre_restore_hook` | なし | 復元の前に毎回実行するシェルコマンド |
+| `@persist_revamped_post_restore_hook` | なし | 復元のたびに実行するシェルコマンド |
 
-組み込みの再起動リストは`vi vim nvim emacs nano man less more tail top htop btop watch ssh mosh irssi weechat mutt claude codex`です。それ以外を実行していたペインは、正しいディレクトリのシェルとして戻ります。
-
-`@persist_revamped_ai_resume`が`on`のとき、AIコーディングツールは新しいセッションを始めず、元のセッションを再開します。Claude Codeは、実行中の各プロセスについて記録しているセッション情報から、ペインが持っていたセッションそのものに戻ります。Codex、OpenCode、Copilot、CrushもセッションIDを受け付けますが、実行中のプロセスとセッションを結び付ける記録を公開していないため、Gemini、Qwen、Amp、Aiderと同じく最新のセッションを再開します。node、bun、deno、Pythonで動くツールは、実行しているスクリプトの名前で判別します。
-
-### 内部状態
-
-以下のオプションはプラグインが自分で管理します。設定しないでください。
-
-| オプション | 内容 |
-|:-------|:------|
-| `@persist_revamped_booted` | 起動時の復元が実行されるか、停止ファイルで省略されると`1`になり、設定の再読み込みで再び復元しないようにします |
-| `@persist_revamped_boot_ts` | 起動時の復元が終わったエポック秒で、猶予期間の始まりです |
-| `@persist_revamped_last_ts` | 最後に成功した自動保存のエポック秒です |
-| `@persist_revamped_event_ts` | 最後のイベント保存のエポック秒です |
-| `@persist_revamped_worker_pid` | 自動保存ワーカーのプロセスIDで、再読み込み時に古いワーカーを止めるために使います |
-
-<a id="key-bindings"></a>
+再実行リストは `vi vim nvim emacs nano man less more tail top htop btop watch ssh mosh irssi weechat mutt claude codex` です。ほかのものを実行していたペインは、正しいフォルダーのシェルとして戻ります。`@persist_revamped_enable_logging` を `1` にすると、エラーを `~/.tmux/persist-revamped-logs` に書きます。`@revamped_theme` はファミリーのすべてのツールの見た目を決めます。
 
 ## キーバインド
 
 | キー | 動作 | オプション |
-|:----|:-------|:-------|
+|:---|:---|:---|
 | `prefix + C-s` | 保存 | `@persist_revamped_save_key` |
 | `prefix + C-r` | 最後の保存を復元 | `@persist_revamped_restore_key` |
-| 未割り当て | 名前付きスロットをポップアップで選ぶ | `@persist_revamped_pick_key` |
+| 未割り当て | ポップアップでスロットを選ぶ | `@persist_revamped_pick_key` |
 
-`C-s`と`C-r`は、tmux-revampedファミリーがこのプラグインに割り当てたキーです。修飾キーを離さずに保存と復元ができるよう、`C-`を使っています。
+`C-s` と `C-r` は、tmux-revamped ファミリーがこのプラグインに割り当てたキーです。修飾キーを離さずに保存と復元ができるよう `C-` を使います。ほかの割り当てがすでに持っているデフォルトのキーはそのままにされ、`persist-revamped doctor` が知らせます。`off` にしたキーは何も割り当てません。
 
 <a id="how-it-works"></a>
 
 ## 仕組み
 
-**保存。** 保存では`list-windows -a`と`list-panes -a`でサーバーを読み、ウィンドウとペインごとにエスケープしたレコードを一時ファイルへ書き、完成したファイルをタイムスタンプ付きの名前で`history/`へ移します。スロットのパス、つまり`last.txt`や`slots/<name>.txt`は、最新のファイルへのシンボリックリンクです。中断した保存が不完全なファイルを残すことはありません。
+**保存。** 保存は `list-windows -a` と `list-panes -a` でサーバーを読み、ウィンドウとペインごとにエスケープしたレコードを一時ファイルに書き、タイムスタンプ付きの名前で `history/` に移します。スロットである `last.txt` または `slots/NAME.txt` は最新のファイルへのリンクです。中断された保存が不完全なファイルを残すことはありません。
 
-**履歴。** 直前と同じ内容の保存は捨てるため、操作のないマシンで履歴が埋まることはありません。`@persist_revamped_backups`を超えた古いファイルは削除します。巻き戻すには、シンボリックリンクを古いファイルに向け直します。
+**履歴。** 直前と同じ保存は捨てられます。`@persist_revamped_backups` を超えるファイルは削除されます。ウィンドウのある保存を、ウィンドウのない保存が置き換えることはありません。サーバーは起動中と最後のセッションを閉じる間セッションを持たないためです。保存は一度に一つで、強制終了された保存が 2 分を超えて保持できないロックファイルで守られます。
 
-**安全性。** ウィンドウを含む保存を、ウィンドウのない保存で置き換えることはありません。サーバーは起動中と、最後のセッションを閉じる間はセッションを持たないため、そのときの保存は環境を消してしまいます。保存は一度に1つだけ実行され、ロック用のディレクトリで守られます。強制終了した保存がそのロックを2分を超えて持ち続けることはありません。
+**復元。** 復元は各セッションを作り直し、すべてのウィンドウを保存した番号に戻します。その番号が使われていれば空いている番号に置きます。すべてのウィンドウとペインは保存したフォルダーで作られます。再実行リストのプログラムは、ペインのシェルが起動してからもう一度起動します。レイアウト、アクティブなウィンドウ、アクティブなペイン、ズームは最後に適用します。bash 版が書いたファイルも復元でき、ファイル形式とスキーマのバージョンは変わりません。
 
-**復元。** 復元では各セッションを作り直し、すべてのウィンドウを保存されたインデックスに戻します。そのインデックスが使用中なら、空いているインデックスに置きます。すべてのウィンドウとペインは保存されたディレクトリで作成されるため、どのペインにも`cd`を入力しません。再起動リストにあるプログラムは、ペインのシェルが起動してからもう一度起動します。レイアウト、アクティブなウィンドウとペイン、ズームは最後に適用します。
+**タイマー保存。** `apply` はサーバーごとにデーモンを一つ起動します。デーモンはティッカーを確保し、最初のティックを飛ばし、60 秒ごとに `auto` を実行します。ほかのプロセスがティッカーを確保するかサーバーがなくなると終了します。間隔が `0` のときは起動しません。
 
-**自動保存。** 間隔が`0`でなければ、プラグインを読み込むとサーバーごとに1つのバックグラウンドのワーカーが起動します。ワーカーは60秒ごとに起き、間隔が過ぎていれば保存します。`status-right`には書き込みません。サーバーが応答しなくなるか、新しいワーカーに引き継がれると終了します。
+**複数のサーバー。** デフォルトのソケットだけが保存フォルダーの直下に保存します。`-L name` で起動したサーバーは `servers/name/` に、`-S path` で起動したものはそのパスから付けた名前のフォルダーに保存します。
 
-**複数のサーバー。** マシン上のすべてのtmuxサーバーは同じ`~/.tmux.conf`を読みます。保存ディレクトリの最上位に保存するのは、既定のソケット`${TMUX_TMPDIR:-/tmp}/tmux-<uid>/default`だけです。`-L name`で起動したサーバーは`servers/name/`に、`-S path`で起動したサーバーはそのパスから名付けたディレクトリに保存します。
+**ログインエージェント。** `@persist_revamped_boot` が on のとき、macOS では `~/Library/LaunchAgents/` に launchd エージェントを、Linux では `~/.config/systemd/user/` に systemd のユーザーユニットを書きます。ログイン時に tmux サーバーを起動するので、起動時の復元はどのターミナルが開くより前に実行されます。置き換えるファイルは `NAME.bak` として残ります。
 
-**ログインエージェント。** `@persist_revamped_boot`を有効にすると、macOSでは`~/Library/LaunchAgents/`にlaunchdのエージェントを、Linuxでは`~/.config/systemd/user/`にsystemdのユーザーユニットを書き出します。これがログイン時にtmuxサーバーを起動するので、起動時の復元はどの端末を開くよりも前に実行されます。サーバーが終了しても、エージェントは再起動しません。
+**停止ファイル。** 復元で壊れたものが戻ったら、停止ファイルを作ってクリーンなサーバーを起動します。ファイルを削除するまで、起動時の復元はオフのままです。セッショングループは作り直されません。グループのセッションは別のセッションとして戻ります。
 
-**停止ファイル。** 復元で壊れた状態が戻ってきたときは、停止ファイルを作ってからクリーンなサーバーを起動してください。ファイルを消すまで、起動時の復元は止まったままです。`@persist_revamped_halt_file`を`/tmp`に向けると、Linuxは起動時に`/tmp`を消すため、停止は次の起動までになります。
+<a id="screens"></a>
 
-セッショングループは作り直しません。グループ化されたセッションは、独自のウィンドウを持つ別々のセッションとして戻ります。
+## 画面
+
+<details>
+<summary>実際の tmux の中で <code>make screens</code> で録画した全画面。押したキーはすべてステータス行に表示されます</summary>
+<br>
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="screens/before.png" alt="persist-revamped: 復元前のセッション"><br><sub>復元前のセッション, 録画元 <code>hero.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/restored.png" alt="persist-revamped: prefix C-r で保存したセッションを復元"><br><sub>prefix C-r で保存したセッションを復元, 録画元 <code>hero.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/saved.png" alt="persist-revamped: prefix C-s で保存し、preview で保存を読む"><br><sub>prefix C-s で保存し、preview で保存を読む, 録画元 <code>hero.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/picker.png" alt="persist-revamped: prefix P でスロット選択を開く"><br><sub>prefix P でスロット選択を開く, 録画元 <code>hero.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/menu.png" alt="persist-revamped: メニュー"><br><sub>メニュー, 録画元 <code>hero.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/doctor.png" alt="persist-revamped: doctor がすべてのツールと設定を確認"><br><sub>doctor がすべてのツールと設定を確認, 録画元 <code>hero.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/save.png" alt="persist-revamped: save が名前付きスロットを書く"><br><sub>save が名前付きスロットを書く, 録画元 <code>features.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/slots.png" alt="persist-revamped: slots が名前付きスロットを一覧表示"><br><sub>slots が名前付きスロットを一覧表示, 録画元 <code>features.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/preview.png" alt="persist-revamped: preview がスロットを読む"><br><sub>preview がスロットを読む, 録画元 <code>features.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/verify.png" alt="persist-revamped: verify がスロットを確認"><br><sub>verify がスロットを確認, 録画元 <code>features.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/capture.png" alt="persist-revamped: --capture-panes on が各ペインの表示を保存"><br><sub>--capture-panes on が各ペインの表示を保存, 録画元 <code>features.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/agent.png" alt="persist-revamped: boot-install がログインエージェントを書く"><br><sub>boot-install がログインエージェントを書く, 録画元 <code>features.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/agent-removed.png" alt="persist-revamped: boot-uninstall がそれを削除"><br><sub>boot-uninstall がそれを削除, 録画元 <code>features.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/apply.png" alt="persist-revamped: apply がキーを割り当てる"><br><sub>apply がキーを割り当てる, 録画元 <code>features.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/plain-menu.png" alt="persist-revamped: gum なしのメニュー"><br><sub>gum なしのメニュー, 録画元 <code>stills.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/plain-doctor.png" alt="persist-revamped: gum なしの doctor。macOS 標準のツールで"><br><sub>gum なしの doctor。macOS 標準のツールで, 録画元 <code>stills.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/version.png" alt="persist-revamped: バージョン"><br><sub>バージョン, 録画元 <code>stills.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/error.png" alt="persist-revamped: 不明なコマンド"><br><sub>不明なコマンド, 録画元 <code>stills.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/accent.png" alt="persist-revamped: PERSIST_REVAMPED_ACCENT のアクセント"><br><sub><code>PERSIST_REVAMPED_ACCENT</code> のアクセント, 録画元 <code>stills.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/themes.png" alt="persist-revamped: 6 つのテーマのヘッダー"><br><sub>6 つのテーマのヘッダー, 録画元 <code>themes.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/help.png" alt="persist-revamped: ヘルプページ"><br><sub>ヘルプページ, 録画元 <code>help.tape</code></sub></td>
+<td width="50%" valign="top"></td>
+</tr>
+</table>
+
+</details>
+
+## 移植性
+
+プラグインは POSIX `sh` です。CI は下の各行ですべてのスイートを実行します。
+
+| シェル | 状態 |
+|:---|:---|
+| `dash`、macOS の `/bin/sh` | 対応 |
+| `bash` 3.2 と 5.x、標準の `zsh` と Homebrew の `zsh` | 対応 |
+
+| システム | 状態 |
+|:---|:---|
+| macOS | Apple Silicon と Intel 上の Tahoe。標準のツール、Homebrew の GNU ツール、Homebrew の uutils |
+| Linux | x86_64 と arm64 上の Ubuntu 26.04。GNU coreutils、uutils、BusyBox |
 
 ## 開発
 
-| コマンド | 内容 |
-|:--------|:-------------|
-| `make test` | batsのテストスイートを実行します |
-| `make lint` | すべてのシェルファイルにshellcheckを実行します |
-| `make coverage` | kcovで行カバレッジを測り、95パーセント未満なら失敗します。Linuxで動きます |
+| コマンド | 実行内容 |
+|:---|:---|
+| `make fmt` | すべてのスクリプトに shfmt `-i 2` |
+| `make lint` | shfmt、ShellCheck、mandoc、yamllint、actionlint、ruff、ruby、jq、gawk、vhs を検出ゼロで |
+| `make test` | 標準の `sh` で bats スイート |
+| `make test-all` | インストール済みのすべてのシェルでスイート。macOS では bash と zsh の両ビルド |
+| `make test-linux` | Ubuntu コンテナでスイート |
+| `make coverage` | この Mac と Ubuntu コンテナで bashcov を実行し、統合して 100 パーセントを要求 |
+| `make screens` | 上の画面を macOS で VHS を使い、tmux の中で実際のプラグインから録画 |
+| `make install` | コマンド、man ページ、補完を `PREFIX` の下に |
 
-macOS では、`brew bundle` を実行すると、これらのターゲットが使うツールがすべて [`Brewfile`](Brewfile) からインストールされます。
+macOS では、`brew bundle` がこれらのターゲットが呼ぶツールをすべて [`Brewfile`](Brewfile) からインストールします。
 
-テストスイートには`bats-core`とtmuxが必要です。
+コミットは Conventional Commits 形式で、`main` に直接プッシュします。`main` で `ci` が成功すると、`release.yml` が semantic-release を実行します。前回のタグ以降の `feat` または `fix` ごとにリリースを公開し、バージョン定数を更新し、ノートを [`CHANGELOG.md`](CHANGELOG.md) に追加します。
 
 ## ライセンス
 
-[MIT](LICENSE)
+[MIT](LICENSE)、copyright Gustavo Franco。
 
 <!-- family:begin -->
 

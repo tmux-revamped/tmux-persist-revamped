@@ -1,0 +1,30 @@
+$ persist-revamped doctor
+tmux               ok       <path>, 3.8
+launchctl          ok       <path>
+lsof               ok       <path>
+fzf                ok       <path>, <version>
+bash               ok       <path>
+save folder        ok       <path>
+default save       warn     none yet, press the save key or run persist-revamped save
+restore            ok       no halt file at <path>
+login agent        warn     not installed, set @persist_revamped_boot to on
+settings           ok       every option holds a value it knows
+keys               ok       every key it binds is free or its own
+gum                ok       <path>
+awk                ok       <path>, <flavor>
+sed                ok       <path>, <flavor>
+tr                 ok       <path>, <flavor>
+date               ok       <path>, <flavor>
+ps                 ok       <path>, <flavor>
+stat               ok       <path>, <flavor>
+find               ok       <path>, <flavor>
+grep               ok       <path>, <flavor>
+cut                ok       <path>, <flavor>
+sort               ok       <path>, <flavor>
+mktemp             ok       <path>, <flavor>
+ln                 ok       <path>, <flavor>
+mv                 ok       <path>, <flavor>
+cat                ok       <path>, <flavor>
+hostname           ok       <path>, <flavor>
+id                 ok       <path>, <flavor>
+exit 0

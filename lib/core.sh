@@ -1,0 +1,6 @@
+#!/bin/sh
+
+[ -n "${PERSIST_REVAMPED_CORE_LOADED:-}" ] && return 0
+PERSIST_REVAMPED_CORE_LOADED=1
+
+readonly PERSIST_REVAMPED_VERSION="1.5.3"

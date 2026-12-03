@@ -4,61 +4,66 @@
 
 <strong>保存 tmux 的所有会话、窗口和窗格，按定时器自动保存，并在重启后全部恢复。</strong>
 
-[English](README.md) | [日本語](README.ja.md) | 简体中文 | [繁體中文（香港）](README.zh-HK.md)
+[English](README.md) &nbsp;|&nbsp; [日本語](README.ja.md) &nbsp;|&nbsp; 简体中文 &nbsp;|&nbsp; [繁體中文（香港）](README.zh-HK.md)
 
-[![family](https://img.shields.io/github/actions/workflow/status/tmux-revamped/tmux-persist-revamped/family.yml?branch=main&style=flat-square&label=family)](https://github.com/tmux-revamped/tmux-persist-revamped/actions/workflows/family.yml)
-[![tests](https://img.shields.io/github/actions/workflow/status/tmux-revamped/tmux-persist-revamped/tests.yml?branch=main&style=flat-square&label=tests)](https://github.com/tmux-revamped/tmux-persist-revamped/actions/workflows/tests.yml)
+[![ci](https://img.shields.io/github/actions/workflow/status/tmux-revamped/tmux-persist-revamped/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/tmux-revamped/tmux-persist-revamped/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/tmux-revamped/tmux-persist-revamped?style=flat-square&label=release)](https://github.com/tmux-revamped/tmux-persist-revamped/releases/latest)
 [![openssf scorecard](https://img.shields.io/ossf-scorecard/github.com/tmux-revamped/tmux-persist-revamped?style=flat-square&label=openssf%20scorecard)](https://scorecard.dev/viewer/?uri=github.com/tmux-revamped/tmux-persist-revamped)
 [![license](https://img.shields.io/github/license/tmux-revamped/tmux-persist-revamped?style=flat-square&label=license)](LICENSE)
 
 <p align="center">
-  <a href="#what-it-does">功能</a> |
-  <a href="#installation">安装</a> |
-  <a href="#usage">用法</a> |
-  <a href="#configuration">配置</a> |
-  <a href="#key-bindings">按键绑定</a> |
-  <a href="#how-it-works">工作原理</a>
+  <a href="#快速开始"><strong>快速开始</strong></a> &nbsp;|&nbsp;
+  <a href="#用法">用法</a> &nbsp;|&nbsp;
+  <a href="#how-it-works">工作原理</a> &nbsp;|&nbsp;
+  <a href="#screens">截图</a>
 </p>
 
 </div>
 
-**每 15 分钟自动保存一次。每个槽位保留最近 5 次保存。无需配置即可重新启动 20 种程序。已在 macOS 和 Linux 上测试。**
+<p align="center">
+  <img src="screens/hero.gif" alt="persist-revamped 恢复已保存服务器的会话，用 prefix C-s 保存，选择槽位并打开菜单" width="800">
+</p>
+
+```console
+$ persist-revamped save work
+Saved. 3 windows and 3 panes are in /Users/Shared/demo/home/.local/state/tmux/persist/slots/work.txt.
+$ persist-revamped slots
+work
+$ persist-revamped verify work
+OK   schema version 1
+OK   3 window record(s)
+OK   3 pane record(s)
+```
+
+**18** 个命令、**26** 项设置、**1** 个定时保存守护进程，支持 macOS 和 Linux，需要 tmux **3.2** 或更高版本。
 
 ---
 
-<a id="what-it-does"></a>
+## 快速开始
 
-## 功能
+### 前提条件
 
-保存时会记录服务器上的每个会话、窗口和窗格：窗口名称、索引、布局和缩放状态，当前窗口和当前窗格，每个窗格的工作目录，以及其中运行的程序。恢复时会重建这一结构，在保存的目录中打开每个窗格，并重新启动重启列表中的程序。
+| 工具 | 版本 | 用途 |
+|:---|:---|:---|
+| tmux | 3.2 或更高 | 家族的最低版本 |
+| gum | 可选 | `persist-revamped` 的菜单、表格和颜色；没有它时所有命令都输出纯文本 |
+| fzf | 可选 | 没有 gum 时的槽位选择器 |
+| launchctl 或 systemctl | 可选 | macOS 或 Linux 上的登录代理 |
+| bash | 可选 | 钩子在安装了 bash 时用 bash 运行，否则用 sh |
 
-同一个插件还会按定时器自动保存、保留保存历史、把整个环境存入命名槽位，并且可以安装登录代理，让 tmux 服务器和已恢复的环境在打开第一个终端之前就已就绪。
+它在 Linux 和 macOS 上运行，可使用 BSD、GNU、uutils 或 BusyBox 工具。`persist-revamped doctor` 会列出每个工具，并指出缺少哪一个。
 
-## 环境要求
+### 安装
 
-| 项目 | 版本或说明 |
-|:------------|:----------------|
-| tmux | 3.2 或更高版本 |
-| bash | 3.2 或更高版本，因此 macOS 自带的 `/bin/bash` 可以使用 |
-| 操作系统 | Apple Silicon 和 Intel 上的 macOS，x86_64 和 arm64 上的 Linux |
-| 核心工具 | BSD、GNU 或 uutils coreutils |
-| `fzf` | 可选，用于槽位选择器 |
-| `launchctl` 或 `systemctl --user` | 可选，用于 macOS 或 Linux 上的登录代理 |
-
-<a id="installation"></a>
-
-## 安装
-
-使用 [TPM](https://github.com/tmux-plugins/tpm) 时，把插件加入 `~/.tmux.conf`，然后按 `prefix + I`：
+使用 [TPM](https://github.com/tmux-plugins/tpm)，把插件加入 `~/.tmux.conf` 并按 `prefix + I`：
 
 ```tmux
 set -g @plugin 'tmux-revamped/tmux-persist-revamped'
 ```
 
-不使用 TPM 时，克隆仓库，并在 `~/.tmux.conf` 中运行入口脚本：
+手动安装时，克隆仓库，并在 `~/.tmux.conf` 中运行入口脚本：
 
-```sh
+```bash
 git clone https://github.com/tmux-revamped/tmux-persist-revamped ~/.tmux/plugins/tmux-persist-revamped
 ```
 
@@ -66,13 +71,19 @@ git clone https://github.com/tmux-revamped/tmux-persist-revamped ~/.tmux/plugins
 run-shell ~/.tmux/plugins/tmux-persist-revamped/persist-revamped.tmux
 ```
 
-<a id="usage"></a>
+在克隆目录中运行 `make install`，还会把 `persist-revamped` 放到 `~/.local/bin`，手册页和补全放到 `~/.local/share`。
+
+### 验证
+
+```bash
+~/.tmux/plugins/tmux-persist-revamped/bin/persist-revamped doctor
+```
 
 ## 用法
 
-按 `prefix + C-s` 保存，按 `prefix + C-r` 恢复最近一次保存。插件加载后自动保存即开始工作。
+按 `prefix + C-s` 保存，按 `prefix + C-r` 恢复最近一次保存。定时保存在插件加载时启动，每 15 分钟运行一次。保存会记录每个会话、窗口和窗格：名称、序号、布局、缩放、活动窗口和窗格、每个窗格的文件夹以及它运行的程序。恢复会重建这棵树，在保存的文件夹中打开每个窗格，并在程序位于重放列表时重新启动它。
 
-在服务器启动时恢复并更频繁地保存：
+要在服务器启动时恢复，并更频繁地保存：
 
 ```tmux
 set -g @persist_revamped_restore_on_start 'on'
@@ -80,123 +91,183 @@ set -g @persist_revamped_interval '5'
 set -g @persist_revamped_processes 'lazygit k9s'
 ```
 
-每个操作也是一条命令。以 `bash ~/.tmux/plugins/tmux-persist-revamped/src/persist.sh <command>` 运行，或绑定到按键。
+每个操作也是一个命令，所以按键、弹出窗口和脚本都走同一份代码。
 
 | 命令 | 作用 |
-|:--------|:-------|
-| `save [slot]` | 立即保存，指定槽位名时保存到该槽位 |
-| `restore [slot]` | 恢复最近一次保存，或恢复指定槽位；没有保存时用一条 tmux 消息说明 |
-| `merge <session> [slot]` | 只恢复一个会话，且仅在不存在同名会话时恢复 |
+|:---|:---|
+| `apply` | 绑定按键，设置事件钩子，并启动定时保存。入口脚本会运行它 |
+| `save [slot]` | 立即保存；给出名称时保存到该槽位 |
+| `restore [slot]` | 恢复最近一次保存或指定槽位。没有保存时会用 tmux 消息说明 |
+| `merge session [slot]` | 仅在没有同名会话时恢复该会话 |
 | `slots` | 列出命名槽位 |
-| `pick` | 用 fzf 选择一个命名槽位并恢复；没有槽位或没有 fzf 时会说明 |
-| `preview [slot]` | 显示保存的路径、模式版本、来源主目录，以及窗口和窗格数量 |
-| `verify [slot]` | 检查模式头、记录数量和保存的时长 |
-| `doctor` | 报告保存目录、找到的工具、停止文件和登录代理 |
-| `event` | 供关闭钩子使用，每个防抖周期最多保存一次 |
+| `pick` | 用 gum 或 fzf 选择槽位并恢复 |
+| `preview [slot]` | 输出文件、模式、来源主目录以及窗口数和窗格数 |
+| `verify [slot]` | 检查文件头、记录数和保存的时间 |
+| `auto` | 距上次定时保存超过间隔时保存 |
+| `event` | 每个防抖周期保存一次，供关闭钩子使用 |
+| `daemon` | 在前台运行定时保存 |
+| `boot` | 服务器启动后恢复一次 |
 | `boot-install` | 写入并加载登录代理 |
 | `boot-uninstall` | 卸载并删除登录代理 |
-| `boot-sync` | 按 `@persist_revamped_boot` 安装或删除登录代理 |
-
-<a id="configuration"></a>
+| `boot-sync` | 按 `@persist_revamped_boot` 安装或移除登录代理 |
+| `doctor` | 检查这台机器 |
+| `version` | 输出版本 |
+| `help` | 输出帮助页 |
 
 ## 配置
 
-在插件加载之前于 `~/.tmux.conf` 中设置选项。
+在插件加载之前，在 `~/.tmux.conf` 中设置选项。工具以带连字符的长选项接收每一项，例如 `--scope-socket`，也从环境变量接收，例如 `PERSIST_REVAMPED_SCOPE_SOCKET`。命令行优先于环境变量，环境变量优先于 tmux 选项，tmux 选项优先于默认值。在 tmux 中设为空的选项表示使用默认值。
 
 | 选项 | 默认值 | 含义 |
-|:-------|:--------|:--------|
-| `@persist_revamped_interval` | `15` | 自动保存的间隔，单位为分钟。`0` 关闭自动保存 |
-| `@persist_revamped_dir` | `$XDG_STATE_HOME/tmux/persist` | 保存目录。未设置 `XDG_STATE_HOME` 时为 `~/.local/state/tmux/persist`。会展开开头的 `~`，以及 `$HOME` 和 `$HOSTNAME` |
-| `@persist_revamped_scope_socket` | `on` | 为默认套接字以外的每个服务器分配独立的保存目录 |
-| `@persist_revamped_processes` | 空 | 额外要重新启动的程序，追加到内置列表。每一项都是 shell glob |
-| `@persist_revamped_capture_panes` | `off` | `on` 时保存每个窗格的可见文本，并在恢复时重绘，末尾的空行会被去掉 |
-| `@persist_revamped_capture_args` | `off` | `on` 时保存每个程序的完整命令行，例如 `vim src/app.ts`，并按原样重新运行。含有 shell 元字符或引号的命令行只按程序名重新启动 |
-| `@persist_revamped_ai_resume` | `on` | `on` 时恢复窗格中运行的 AI 编程工具的会话：Claude Code 按确切的会话 ID 恢复，Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp 和 Aider 恢复最近的会话。`off` 时按普通程序重新启动 |
-| `@persist_revamped_redact` | 空 | 额外的、绝不捕获其窗格文本的程序，追加到 `ssh sudo su vault gpg pass op ssh-add openssl` |
-| `@persist_revamped_restore_on_start` | `off` | `on` 时在服务器启动时恢复最近一次保存 |
-| `@persist_revamped_halt_file` | `<save dir>/no-restore` | 该文件存在期间，跳过启动时恢复 |
-| `@persist_revamped_boot` | `off` | `on` 时安装登录代理，在登录时启动 tmux 服务器 |
+|:---|:---|:---|
+| `@persist_revamped_interval` | `15` | 定时保存的间隔，单位为分钟。`0` 关闭定时保存 |
+| `@persist_revamped_dir` | 无 | 保存文件夹，默认为 `$XDG_STATE_HOME/tmux/persist`。开头的 `~` 会展开，`$HOME` 和 `$HOSTNAME` 也会 |
+| `@persist_revamped_scope_socket` | `on` | 让默认套接字以外的每个服务器使用自己的文件夹 |
+| `@persist_revamped_processes` | 无 | 要重放的额外程序，添加到内置列表中。每一项都是 shell 通配符 |
+| `@persist_revamped_capture_panes` | `off` | `on` 保存每个窗格的可见文本，并在恢复时重新绘制 |
+| `@persist_revamped_capture_args` | `off` | `on` 保存每个程序的完整命令行并重放。含有 shell 元字符或引号的命令行只重放程序名 |
+| `@persist_revamped_ai_resume` | `on` | `on` 恢复窗格运行过的 AI 编程会话：Claude Code 按会话 ID，Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp 和 Aider 按最近的会话 |
+| `@persist_revamped_redact` | 无 | 不保存窗格文本的额外程序，添加到 `ssh sudo su vault gpg pass op ssh-add openssl` 中 |
+| `@persist_revamped_restore_on_start` | `off` | `on` 在服务器启动时恢复最近一次保存 |
+| `@persist_revamped_halt_file` | `<save folder>/no-restore` | 此文件存在时，跳过启动时的恢复 |
+| `@persist_revamped_boot` | `off` | `on` 安装登录代理，在登录时启动 tmux 服务器 |
 | `@persist_revamped_boot_command` | `new-session -d` | 登录代理传给 tmux 的参数 |
-| `@persist_revamped_boot_label` | `tmux-persist-revamped` | launchd 标签或 systemd 单元名 |
-| `@persist_revamped_boot_grace` | `60` | 启动时恢复之后不进行自动保存和事件保存的秒数 |
-| `@persist_revamped_backups` | `5` | 每个槽位历史中保留的保存数量，包括当前这一次。最小为 `1` |
-| `@persist_revamped_event_debounce` | `0` | 秒数。大于 `0` 时，关闭会话或窗口会触发保存，每个周期最多一次 |
-| `@persist_revamped_stale_secs` | `0` | `verify` 会对超过此秒数的保存发出警告。`0` 关闭该检查 |
-| `@persist_revamped_vim_sessions` | `off` | `on` 时，如果窗格目录中有 `Session.vim`，就用 `-S` 重新打开 vim、nvim、vi、gvim 或 mvim |
-| `@persist_revamped_rewrite_home` | `off` | `on` 时，恢复时把保存中记录的主目录改写为当前主目录，适用于在机器之间迁移的保存 |
-| `@persist_revamped_save_key` | `C-s` | 用于保存的前缀键 |
-| `@persist_revamped_restore_key` | `C-r` | 用于恢复的前缀键 |
-| `@persist_revamped_pick_key` | 空 | 在弹出窗口中打开槽位选择器的前缀键。设置之前不绑定 |
-| `@persist_revamped_pre_save_hook` | 空 | 每次保存之前运行的 shell 命令 |
-| `@persist_revamped_post_save_hook` | 空 | 每次保存成功之后运行的 shell 命令 |
-| `@persist_revamped_pre_restore_hook` | 空 | 每次恢复之前运行的 shell 命令 |
-| `@persist_revamped_post_restore_hook` | 空 | 每次恢复之后运行的 shell 命令 |
+| `@persist_revamped_boot_label` | `tmux-persist-revamped` | launchd 标签或 systemd 单元名称 |
+| `@persist_revamped_boot_grace` | `60` | 启动时恢复之后，不进行定时保存和事件保存的秒数 |
+| `@persist_revamped_backups` | `5` | 每个槽位的历史中保留的保存数量，包括当前的一份。下限为 `1` |
+| `@persist_revamped_event_debounce` | `0` | 秒数。大于 `0` 时，关闭会话或窗口最多每个周期保存一次 |
+| `@persist_revamped_stale_secs` | `0` | `verify` 对早于此秒数的保存给出警告。`0` 关闭检查 |
+| `@persist_revamped_vim_sessions` | `off` | `on` 在窗格的文件夹中有 `Session.vim` 时，用 `-S` 重新打开 vim、nvim、vi、gvim 或 mvim |
+| `@persist_revamped_rewrite_home` | `off` | `on` 把保存的主目录改写为当前主目录，用于在机器之间移动的保存 |
+| `@persist_revamped_save_key` | `C-s` | 用于保存的 prefix 键。`off` 不绑定任何键 |
+| `@persist_revamped_restore_key` | `C-r` | 用于恢复的 prefix 键。`off` 不绑定任何键 |
+| `@persist_revamped_pick_key` | 无 | 在弹出窗口中打开槽位选择器的 prefix 键 |
+| `@persist_revamped_pre_save_hook` | 无 | 每次保存之前运行的 shell 命令 |
+| `@persist_revamped_post_save_hook` | 无 | 每次保存成功之后运行的 shell 命令 |
+| `@persist_revamped_pre_restore_hook` | 无 | 每次恢复之前运行的 shell 命令 |
+| `@persist_revamped_post_restore_hook` | 无 | 每次恢复之后运行的 shell 命令 |
 
-内置的重启列表是 `vi vim nvim emacs nano man less more tail top htop btop watch ssh mosh irssi weechat mutt claude codex`。运行其他程序的窗格会以 shell 的形式回到正确的目录。
+重放列表是 `vi vim nvim emacs nano man less more tail top htop btop watch ssh mosh irssi weechat mutt claude codex`。运行其他程序的窗格会恢复为位于正确文件夹的 shell。把 `@persist_revamped_enable_logging` 设为 `1` 会把错误写入 `~/.tmux/persist-revamped-logs`。`@revamped_theme` 决定家族中所有工具的外观。
 
-`@persist_revamped_ai_resume` 为 `on` 时，AI 编程工具会恢复原来的会话，而不是开始新会话。Claude Code 会根据它为每个运行中的进程保存的记录，回到窗格原来的那个会话。Codex、OpenCode、Copilot 和 Crush 也接受会话 ID，但它们没有公开把运行中的进程与会话对应起来的记录，所以它们与 Gemini、Qwen、Amp 和 Aider 一样恢复最近的会话。在 node、bun、deno 或 Python 下运行的工具按其运行的脚本名识别。
-
-### 内部状态
-
-以下选项由插件自行管理，请勿设置。
-
-| 选项 | 内容 |
-|:-------|:------|
-| `@persist_revamped_booted` | 启动时恢复已运行或被停止文件跳过后为 `1`，这样重新加载配置时不会再次恢复 |
-| `@persist_revamped_boot_ts` | 启动时恢复完成时的纪元秒，即宽限期的起点 |
-| `@persist_revamped_last_ts` | 最近一次成功自动保存的纪元秒 |
-| `@persist_revamped_event_ts` | 最近一次事件保存的纪元秒 |
-| `@persist_revamped_worker_pid` | 自动保存工作进程的进程 ID，重新加载时据此停止旧进程 |
-
-<a id="key-bindings"></a>
-
-## 按键绑定
+## 快捷键
 
 | 按键 | 作用 | 选项 |
-|:----|:-------|:-------|
+|:---|:---|:---|
 | `prefix + C-s` | 保存 | `@persist_revamped_save_key` |
 | `prefix + C-r` | 恢复最近一次保存 | `@persist_revamped_restore_key` |
-| 未绑定 | 在弹出窗口中选择命名槽位 | `@persist_revamped_pick_key` |
+| 未绑定 | 在弹出窗口中选择槽位 | `@persist_revamped_pick_key` |
 
-`C-s` 和 `C-r` 是 tmux-revamped 家族分配给本插件的按键。使用 `C-` 是为了不松开修饰键就能保存和恢复。
+`C-s` 和 `C-r` 是 tmux-revamped 家族分配给这个插件的按键。它们使用 `C-`，这样保存和恢复无需松开修饰键。已被其他绑定占用的默认按键会保持原样，`persist-revamped doctor` 会指出。设为 `off` 的按键不绑定任何内容。
 
 <a id="how-it-works"></a>
 
 ## 工作原理
 
-**保存。** 保存时用 `list-windows -a` 和 `list-panes -a` 读取服务器，为每个窗口和窗格写入一条转义后的记录到临时文件，再把完成的文件以带时间戳的名称移入 `history/`。槽位路径 `last.txt` 或 `slots/<name>.txt` 是指向最新文件的符号链接。中断的保存不会留下不完整的文件。
+**保存。** 保存用 `list-windows -a` 和 `list-panes -a` 读取服务器，为每个窗口和窗格向临时文件写一条转义后的记录，再以带时间戳的名称移入 `history/`。槽位 `last.txt` 或 `slots/NAME.txt` 是指向最新文件的链接。被中断的保存不会留下残缺的文件。
 
-**历史。** 与上一次相同的保存会被丢弃，因此空闲的机器不会塞满历史。超出 `@persist_revamped_backups` 的旧文件会被删除。回滚只需把符号链接指向较旧的文件。
+**历史。** 与上一次相同的保存会被丢弃。超过 `@persist_revamped_backups` 的文件会被删除。没有窗口的保存绝不会替换有窗口的保存，因为服务器在启动时和关闭最后一个会话时没有会话。同一时间只运行一次保存，由锁文件保护，被终止的保存最多占用它两分钟。
 
-**安全。** 含有窗口的保存绝不会被不含窗口的保存替换。服务器在启动期间以及关闭最后一个会话期间没有任何会话，此时的保存会抹掉整个环境。同一时间只运行一次保存，由一个锁目录保护，被强制终止的保存占用该锁不会超过两分钟。
+**恢复。** 恢复会重建每个会话，并把每个窗口放回保存的序号；该序号已被占用时放到空闲序号。每个窗口和窗格都在保存的文件夹中创建。重放列表中的程序在窗格的 shell 启动之后重新启动。布局、活动窗口、活动窗格和缩放最后应用。bash 版本写下的文件可以恢复，文件格式和模式版本没有变化。
 
-**恢复。** 恢复时重新创建每个会话，并把每个窗口放回保存时的索引。如果该索引已被占用，窗口会放到一个空闲的索引。每个窗口和窗格都直接在保存的目录中创建，因此不会向任何窗格输入 `cd`。重启列表中的程序会在窗格的 shell 启动后再次启动。布局、当前窗口、当前窗格和缩放最后应用。
+**定时保存。** `apply` 为每个服务器启动一个守护进程。它占用定时器，跳过第一次触发，然后每 60 秒运行一次 `auto`；当另一个进程占用定时器或服务器消失时结束。间隔为 `0` 时不启动。
 
-**自动保存。** 只要间隔不是 `0`，加载插件时就会为每个服务器启动一个后台工作进程。它每 60 秒唤醒一次，间隔已到就保存。它从不写入 `status-right`。服务器不再响应或被更新的工作进程接替时，它就退出。
+**多个服务器。** 只有默认套接字保存在保存文件夹的顶层。用 `-L name` 启动的服务器保存在 `servers/name/` 下，用 `-S path` 启动的保存在以该路径命名的文件夹下。
 
-**多个服务器。** 一台机器上的所有 tmux 服务器都读取同一个 `~/.tmux.conf`。只有默认套接字 `${TMUX_TMPDIR:-/tmp}/tmux-<uid>/default` 保存到保存目录的顶层。用 `-L name` 启动的服务器保存到 `servers/name/`，用 `-S path` 启动的服务器保存到以该路径命名的目录。
+**登录代理。** `@persist_revamped_boot` 为 on 时，插件在 macOS 上把 launchd 代理写入 `~/Library/LaunchAgents/`，在 Linux 上把 systemd 用户单元写入 `~/.config/systemd/user/`。它在登录时启动 tmux 服务器，因此启动时恢复在任何终端打开之前运行。被替换的文件会保留为 `NAME.bak`。
 
-**登录代理。** 启用 `@persist_revamped_boot` 后，插件在 macOS 上把 launchd 代理写入 `~/Library/LaunchAgents/`，在 Linux 上把 systemd 用户单元写入 `~/.config/systemd/user/`。它在登录时启动 tmux 服务器，因此启动时恢复会在打开任何终端之前完成。服务器退出后，代理不会重新启动它。
+**停止文件。** 恢复带回了有问题的内容时，创建停止文件并启动一个干净的服务器。在文件被删除之前，启动时恢复保持关闭。会话组不会重建：分组的会话会作为独立会话回来。
 
-**停止文件。** 如果恢复带回了出问题的状态，请创建停止文件，再启动一个干净的服务器。在删除该文件之前，启动时恢复一直处于关闭状态。把 `@persist_revamped_halt_file` 指向 `/tmp` 时，由于 Linux 在开机时清空 `/tmp`，停止只持续到下次开机。
+<a id="screens"></a>
 
-会话组不会被重建。分组的会话会作为拥有自己窗口的独立会话恢复。
+## 截图
+
+<details>
+<summary>在真实的 tmux 中用 <code>make screens</code> 录制的全部画面，每个按键都显示在状态栏上</summary>
+<br>
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="screens/before.png" alt="persist-revamped: 恢复之前的会话"><br><sub>恢复之前的会话, 来自 <code>hero.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/restored.png" alt="persist-revamped: prefix C-r 恢复已保存的会话"><br><sub>prefix C-r 恢复已保存的会话, 来自 <code>hero.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/saved.png" alt="persist-revamped: prefix C-s 保存，preview 读取保存"><br><sub>prefix C-s 保存，preview 读取保存, 来自 <code>hero.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/picker.png" alt="persist-revamped: prefix P 打开槽位选择器"><br><sub>prefix P 打开槽位选择器, 来自 <code>hero.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/menu.png" alt="persist-revamped: 菜单"><br><sub>菜单, 来自 <code>hero.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/doctor.png" alt="persist-revamped: doctor 检查每个工具和设置"><br><sub>doctor 检查每个工具和设置, 来自 <code>hero.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/save.png" alt="persist-revamped: save 写入命名槽位"><br><sub>save 写入命名槽位, 来自 <code>features.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/slots.png" alt="persist-revamped: slots 列出命名槽位"><br><sub>slots 列出命名槽位, 来自 <code>features.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/preview.png" alt="persist-revamped: preview 读取槽位"><br><sub>preview 读取槽位, 来自 <code>features.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/verify.png" alt="persist-revamped: verify 检查槽位"><br><sub>verify 检查槽位, 来自 <code>features.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/capture.png" alt="persist-revamped: --capture-panes on 保存每个窗格显示的内容"><br><sub>--capture-panes on 保存每个窗格显示的内容, 来自 <code>features.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/agent.png" alt="persist-revamped: boot-install 写入登录代理"><br><sub>boot-install 写入登录代理, 来自 <code>features.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/agent-removed.png" alt="persist-revamped: boot-uninstall 将其移除"><br><sub>boot-uninstall 将其移除, 来自 <code>features.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/apply.png" alt="persist-revamped: apply 绑定按键"><br><sub>apply 绑定按键, 来自 <code>features.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/plain-menu.png" alt="persist-revamped: 没有 gum 的菜单"><br><sub>没有 gum 的菜单, 来自 <code>stills.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/plain-doctor.png" alt="persist-revamped: 没有 gum 的 doctor，使用 macOS 自带的工具"><br><sub>没有 gum 的 doctor，使用 macOS 自带的工具, 来自 <code>stills.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/version.png" alt="persist-revamped: 版本"><br><sub>版本, 来自 <code>stills.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/error.png" alt="persist-revamped: 未知命令"><br><sub>未知命令, 来自 <code>stills.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/accent.png" alt="persist-revamped: 来自 PERSIST_REVAMPED_ACCENT 的强调色"><br><sub>来自 <code>PERSIST_REVAMPED_ACCENT</code> 的强调色, 来自 <code>stills.tape</code></sub></td>
+<td width="50%" valign="top"><img src="screens/themes.png" alt="persist-revamped: 六种主题下的标题"><br><sub>六种主题下的标题, 来自 <code>themes.tape</code></sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="screens/help.png" alt="persist-revamped: 帮助页"><br><sub>帮助页, 来自 <code>help.tape</code></sub></td>
+<td width="50%" valign="top"></td>
+</tr>
+</table>
+
+</details>
+
+## 可移植性
+
+插件是 POSIX `sh`。CI 在下面每一行上运行全部测试套件。
+
+| Shell | 状态 |
+|:---|:---|
+| `dash`、macOS 上的 `/bin/sh` | 支持 |
+| `bash` 3.2 和 5.x、系统自带的 `zsh` 和 Homebrew 的 `zsh` | 支持 |
+
+| 系统 | 状态 |
+|:---|:---|
+| macOS | Apple Silicon 和 Intel 上的 Tahoe，使用系统自带工具、Homebrew 的 GNU 工具和 Homebrew 的 uutils |
+| Linux | x86_64 和 arm64 上的 Ubuntu 26.04，使用 GNU coreutils、uutils 和 BusyBox |
 
 ## 开发
 
-| 命令 | 作用 |
-|:--------|:-------------|
-| `make test` | 运行 bats 测试套件 |
-| `make lint` | 对所有 shell 文件运行 shellcheck |
-| `make coverage` | 用 kcov 测量行覆盖率，低于 95% 时失败，在 Linux 上运行 |
+| 命令 | 运行内容 |
+|:---|:---|
+| `make fmt` | 对每个脚本运行 shfmt `-i 2` |
+| `make lint` | shfmt、ShellCheck、mandoc、yamllint、actionlint、ruff、ruby、jq、gawk 和 vhs，零发现 |
+| `make test` | 在系统 `sh` 下运行 bats 测试套件 |
+| `make test-all` | 在每个已安装的 shell 下运行套件，macOS 上包含 bash 和 zsh 的两种构建 |
+| `make test-linux` | 在 Ubuntu 容器中运行套件 |
+| `make coverage` | 在这台 Mac 和 Ubuntu 容器中运行 bashcov，合并后要求达到 100% |
+| `make screens` | 在 macOS 上用 VHS 在 tmux 中从真实插件录制上面的画面 |
+| `make install` | 把命令、手册页和补全安装到 `PREFIX` 下 |
 
-在 macOS 上，运行 `brew bundle` 会根据 [`Brewfile`](Brewfile) 安装这些目标用到的所有工具。
+在 macOS 上，`brew bundle` 会按 [`Brewfile`](Brewfile) 安装这些目标调用的所有工具。
 
-测试套件需要 `bats-core` 和 tmux。
+提交遵循约定式提交格式，并直接推送到 `main`。`main` 上的 `ci` 运行成功后，`release.yml` 会运行 semantic-release：自上一个标签以来的每个 `feat` 或 `fix` 都会发布一个版本，更新版本常量，并把说明加入 [`CHANGELOG.md`](CHANGELOG.md)。
 
 ## 许可证
 
-[MIT](LICENSE)
+[MIT](LICENSE)，copyright Gustavo Franco。
 
 <!-- family:begin -->
 

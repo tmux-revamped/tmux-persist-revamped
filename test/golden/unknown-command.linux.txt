@@ -1,0 +1,3 @@
+$ persist-revamped frobnicate
+persist-revamped: unknown command 'frobnicate'. run 'persist-revamped help' for usage.
+exit 1

@@ -8,61 +8,65 @@ Guidance for anyone, human or agent, changing tmux-persist-revamped. What it is 
 
 | Path | Holds |
 |:-----|:------|
-| [`persist-revamped.tmux`](persist-revamped.tmux) | The entry point TPM runs |
-| [`src/persist.sh`](src/persist.sh) | The script the keys, popups and the auto-save worker call. It sources the three below |
-| [`src/persist-boot.sh`](src/persist-boot.sh) | The login agent: install, uninstall and sync |
-| [`src/persist-report.sh`](src/persist-report.sh) | Slots, the picker, preview, verify and doctor |
-| [`src/persist-restore.sh`](src/persist-restore.sh) | Restore and merge |
-| [`src/lib/persist/`](src/lib/persist) | This member's modules |
-| [`src/lib/utils/constants.sh`](src/lib/utils/constants.sh) | This member's constants, including its version |
-| [`src/lib/utils/`](src/lib/utils), [`src/lib/tmux/`](src/lib/tmux) | The shared library. Every file there except `constants.sh` is identical in every member |
-| [`test/`](test) | The bats suite. `helpers.bash` and `tmux_helpers.bash` are identical in every member; this member's own mocks go in the `_local` files |
+| [`persist-revamped.tmux`](persist-revamped.tmux) | The entry point TPM runs: it runs `bin/persist-revamped apply` |
+| [`bin/persist-revamped`](bin/persist-revamped) | The command: `apply`, `save`, `restore`, `merge`, `slots`, `pick`, `preview`, `verify`, `auto`, `event`, `daemon`, `boot`, `boot-install`, `boot-uninstall`, `boot-sync`, `doctor`, `version`, `help` and the menu. `auto`, `event` and `daemon` load no interface module |
+| [`lib/persist.sh`](lib/persist.sh) | Reading the settings, the save folder and slot paths, the dump of the server, the save with its lock, history and rotation, the timed and event saves, the daemon's tick, and `slots`, `preview` and `verify` |
+| [`lib/restore.sh`](lib/restore.sh) | Restore and merge, the restore on start, and the placeholder windows of a fresh server |
+| [`lib/agent.sh`](lib/agent.sh) | The login agent: the launchd plist, the systemd unit, install, uninstall and sync |
+| [`lib/keys.sh`](lib/keys.sh) | `apply`: the key bindings, the event hooks, the carried options and the daemon start |
+| [`lib/rules.sh`](lib/rules.sh) | The pure rules: record escaping, glob matching, the replay list, the redact list, the AI tool table, path rewriting and shell quoting |
+| [`lib/state.sh`](lib/state.sh) | Every global, including `PERSIST_REVAMPED_SETTINGS`, the table of setting names and defaults, and `PERSIST_REVAMPED_KINDS` |
+| [`lib/core.sh`](lib/core.sh) | The version |
+| [`lib/`](lib) | Every other file is the shared library, identical in every member |
+| [`test/rules.bats`](test/rules.bats), [`test/save.bats`](test/save.bats), [`test/restore.bats`](test/restore.bats), [`test/agent.bats`](test/agent.bats), [`test/keys.bats`](test/keys.bats), [`test/daemon.bats`](test/daemon.bats) | The rules, saves and restores against a real tmux on a private socket, the login agent against stand-ins for `launchctl` and `systemctl`, every key pressed through a second client, and the daemon; they share [`test/helpers_local.bash`](test/helpers_local.bash) |
+| [`test/pick.bats`](test/pick.bats) | The slot picker through fzf, gum and neither, and each entry of the menu, against a real tmux on a private socket |
+| [`test/cli.bats`](test/cli.bats), [`test/golden.bats`](test/golden.bats), [`test/install.bats`](test/install.bats), [`test/core.bats`](test/core.bats) | The commands, the transcripts under [`test/golden/`](test/golden), the install and the completions |
+| [`screens/`](screens) | The tapes and the recording's tmux config. `prepare.sh` builds the demo folders and stand-ins for `launchctl` and `systemctl` under `/Users/Shared/demo` |
 
 ## Names
 
-- Settings are tmux options named `@persist_revamped_<setting>`.
+- Settings are the tmux options `@persist_revamped_<setting>` listed in `PERSIST_REVAMPED_SETTINGS`, the long options with dashes, such as `--scope-socket`, and the environment variables `PERSIST_REVAMPED_<SETTING>`.
+- The state options the plugin writes are `@persist_revamped_last_ts`, `@persist_revamped_boot_ts`, `@persist_revamped_booted`, `@persist_revamped_event_ts` and `@persist_revamped_save_ticker_pid`. None of them is a setting.
 - It has no status placeholders.
-- Public functions carry `persist_`; private ones start with `_`.
+- Public functions carry `persist_`, and the command's own start with `persist_revamped_`, because the command is sourced after the library.
+- Per-run values are `PERSIST_REVAMPED_V_<name>` and `PERSIST_REVAMPED_R_<name>`, so no internal variable shares the name of a setting's environment variable.
 - The version constant is `PERSIST_REVAMPED_VERSION`.
-- Its command-line tool, once it exists, is `persist-revamped`.
+- Its command-line tool is `persist-revamped`.
 
 ## Behaviour
 
-- Saves every session, window and pane, saves on a timer, and restores it all after a reboot.
-- `C-s` saves and `C-r` restores. A restore with nothing saved says so in a tmux message and exits 0, so the key never ends in tmux's `returned 1` screen; a restore that fails with a save present still exits 1. The picker says why it cannot pick, with no slot saved or without fzf, and in its popup waits for Enter. [`test/entrypoint.bats`](test/entrypoint.bats) presses the three keys against the real plugin through a second tmux attached to a private server.
+- `C-s` saves and `C-r` restores. Their commands print one sentence, so the keys discard stdout. A restore with nothing saved says so in a tmux message and exits 0, so the key never ends in tmux's `returned 1` screen; a restore that fails with a save present still exits 1. The picker says why it cannot pick, with no slot saved or with neither gum nor fzf, and in its popup waits for Enter. [`test/keys.bats`](test/keys.bats) presses the three keys against the real plugin through a second tmux attached to a private server.
 - A save reads the server with `list-windows -a` and `list-panes -a`, writes one escaped record per window and pane to a temporary file, and moves it into `history/` under a timestamped name; the slot is a symlink to the newest file.
-- Unless the interval is `0`, loading the plugin starts one background worker per server that wakes every 60 seconds and saves when the interval has passed.
+- `apply` binds the keys one by one, sets or removes the event hooks, runs `boot-sync` and `boot` in the background through `run-shell -b`, and starts the daemon. When a binding fails it still tries the rest and exits 1. A key set to `off` binds nothing. A default key that another binding already holds is skipped and `doctor` names it.
+- The daemon is the shared ticker under the prefix `persist_revamped_save`: it claims `@persist_revamped_save_ticker_pid`, skips its first tick, then runs `auto` every 60 seconds. `auto` saves when the interval has passed. With the interval at `0` or not a number, `apply` starts no daemon and clears the claim, so a running one ends.
+- A setting `apply` got from the command line or the environment rides, as an option, on every key, popup and hook command; `PERSIST_REVAMPED_CARRIED` lists the ones that ride.
+- An option set to nothing means its default. The bash version kept it as empty, so an empty `interval` turned the timed save off and an empty `ai_resume` turned the resume off; they now mean `15` and `on`.
+- The login agent is written next to a `.bak` copy of the file it replaces.
 
 ## Domain rules
 
 - A save never replaces a save that holds windows with one that holds none, because a server holds no session while it starts and while it closes its last one.
 - A save identical to the previous one is dropped, and files beyond `@persist_revamped_backups` are deleted.
+- Saves are serialized by a lock file created under `set -C`, holding the process ID. A lock older than two minutes is taken over.
+- The save file is one tab-separated record per line, with `\\`, `\t` and `\n` escapes: `window`, `pane` and a final `header` with the schema version, the home folder and the time. The schema version is `1`. A file the bash version wrote restores, and a file this version writes restores in the bash version.
 - A restore puts every window back at its saved index, or a free one when it is taken, and creates every pane in its saved directory, so no `cd` is typed into a pane.
 - Only the default socket saves at the top of the save directory; a server started with `-L name` saves under `servers/name/`.
 - The halt file stops restore on start until it is deleted.
+- A slot name is letters, digits, dots, dashes and underscores, and starts with a letter or a digit.
+- Hooks run in bash when it is installed, else in sh.
 
 ## Release
 
-- `PERSIST_REVAMPED_VERSION` in [`src/lib/utils/constants.sh`](src/lib/utils/constants.sh) holds the version. Nobody edits it by hand.
-- After a green `Tests` run on `main`, [`release.yml`](.github/workflows/release.yml) runs semantic-release from [`.releaserc.json`](.releaserc.json): a `feat` or `fix` since the last tag publishes a release, [`set-version.sh`](.github/scripts/set-version.sh) stamps the constant, and the notes go into [`CHANGELOG.md`](CHANGELOG.md).
+- `PERSIST_REVAMPED_VERSION` in [`lib/core.sh`](lib/core.sh) holds the version. Nobody edits it by hand.
+- After a green `ci` run on `main`, [`release.yml`](.github/workflows/release.yml) runs semantic-release from [`.releaserc.json`](.releaserc.json): a `feat` or `fix` since the last tag publishes a release, [`set-version.sh`](.github/scripts/set-version.sh) stamps the constant, and the notes go into [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Gaps against FAMILY.md
 
-As of 2026-11-17:
+As of 2026-11-29:
 
-- The Linux containers of CI install no `lsof`, and the descriptor test in [`test/entrypoint.bats`](test/entrypoint.bats) skips without it.
-- Every script is bash, under `#!/usr/bin/env bash`, not POSIX `sh`, so it is untested under `dash`, `zsh` and BusyBox `sh`.
-- The code lives in [`src/`](src) and [`src/lib/`](src/lib); there is no `bin/persist-revamped`, `lib/state.sh` or `lib/core.sh`.
-- No `persist-revamped` command with `help`, `version` and `doctor` in the family's form, no man page, no completions and no `manifest.json`.
-- No gum interface: no `lib/ui.sh`, `lib/table.awk`, themes or `test/bin/gum`.
-- No `screens/`: no VHS recording of each feature, no on-screen caption of the keys each recording presses, and no recordings in the README.
-- The README sections are not the family's order of Quick start, Usage, topic sections, Portability, Development and License.
-- Coverage is kcov with a 95 percent floor on Linux, not bashcov at 100 percent merged from macOS and Linux.
-- CI tests GNU, BSD and uutils tools in `tests.yml`, but not the six toolsets through `.github/scripts/toolset.sh`, and no shell matrix under `sh`, `dash`, `bash` and `zsh`.
-- No golden transcripts, `call.sh`, `run-matrix.sh` or `linux-container.sh`.
-- [`release.yml`](.github/workflows/release.yml) follows `Tests` and has no `recover` job, and [`.releaserc.json`](.releaserc.json) and `set-version.sh` name `src/lib/utils/constants.sh`, so the three differ from the family's copies; there is no `ci-state.sh`, `recover.sh`, `bot-merge.yml` or Renovate.
-- CI is `tests.yml` and `security.yml`, not `ci.yml`, and no job starts with `step-security/harden-runner`.
-- No `.editorconfig`, `.yamllint.yml` or shfmt; the Makefile has `help`, `test`, `test-unit`, `coverage`, `lint` and `clean`, not the family's targets.
-- Saves are serialized by a lock directory, where FAMILY.md requires a `set -C` lock file.
-- No `@persist_revamped_notify` for a failed save yet.
-- `get_tmux_option` keeps a tmux option set to nothing as an empty value, where FAMILY.md has it mean the default; the ticker's own reader already takes the default.
+- The screens are written and not recorded: `screens/*.png` and `screens/hero.gif` do not exist until `make screens` runs, so the README gallery shows nothing yet.
+- The daemon's restart at the ticker's tick cap has no test, because the entry point clears `REVAMPED_TICKER_MAX_TICKS`.
+- `slots`, `preview` and `verify` print the text of the bash version and have no `--json` form.
+- With a `default-command` that replaces the shell with another program, a pane reads as a shell for the instant before that happens, and a restore that looks then types the saved program into it.
+- A failed save does not notify; there is no `@persist_revamped_notify` yet.
+- A person who gives the save key and the restore key the same key gets the restore action; only a clash with a default key is detected and named.

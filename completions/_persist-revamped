@@ -1,0 +1,80 @@
+#compdef persist-revamped
+
+_persist_revamped() {
+  local -a commands slots
+  commands=(
+    'apply:bind the keys and start the timed save'
+    'save:save the server to a slot or last'
+    'restore:restore the last save or a slot'
+    'merge:restore one session when it is missing'
+    'slots:print the saved slot names'
+    'pick:pick a slot and restore it'
+    'preview:print the header and counts of a save'
+    'verify:check a save'
+    'auto:save when the interval has passed'
+    'event:save on a closed session or window'
+    'daemon:run the timed save'
+    'boot:restore once after the server starts'
+    'boot-install:install the login agent'
+    'boot-uninstall:remove the login agent'
+    'boot-sync:install or remove the login agent by the boot option'
+    'doctor:check this machine'
+    'version:print the version'
+    'help:print the help page'
+  )
+
+  _arguments \
+    '--theme[colours of the terminal interface]:theme:(kodougu catppuccin-mocha catppuccin-latte dracula nord gruvbox tokyo-night mono)' \
+    '--scope-socket[a folder per tmux socket]:value:(on off)' \
+    '--restore-on-start[restore once at start]:value:(on off)' \
+    '--capture-panes[save what each pane shows]:value:(on off)' \
+    '--capture-args[save the full command line]:value:(on off)' \
+    '--ai-resume[resume the AI tool a pane ran]:value:(on off)' \
+    '--rewrite-home[rewrite the saved home folder]:value:(on off)' \
+    '--vim-sessions[start vim with Session.vim]:value:(on off)' \
+    '--boot[keep the login agent installed]:value:(on off)' \
+    '--interval[minutes between two timed saves]:value:' \
+    '--dir[the save folder]:value:' \
+    '--halt-file[file that stops restore]:value:' \
+    '--processes[programs to start again]:value:' \
+    '--boot-grace[seconds after a restore with no timed save]:value:' \
+    '--redact[programs whose panes are never captured]:value:' \
+    '--backups[saves kept in the history of a slot]:value:' \
+    '--event-debounce[seconds between two event saves]:value:' \
+    '--pre-save-hook[command before a save]:value:' \
+    '--post-save-hook[command after a save]:value:' \
+    '--pre-restore-hook[command before a restore]:value:' \
+    '--post-restore-hook[command after a restore]:value:' \
+    '--stale-secs[verify warns on a save older than this]:value:' \
+    '--boot-command[tmux arguments of the login agent]:value:' \
+    '--boot-label[the login agent label]:value:' \
+    '1:command:->command' \
+    '2:argument:->argument' \
+    '3:slot:->slot'
+
+  case "${state}" in
+  command)
+    _describe 'command' commands
+    ;;
+  argument)
+    case "${words[2]}" in
+    save | restore | preview | verify)
+      slots=(${(f)"$(persist-revamped slots 2>/dev/null)"})
+      _describe 'slot' slots
+      ;;
+    merge)
+      slots=(${(f)"$(tmux list-sessions -F '#S' 2>/dev/null)"})
+      _describe 'session' slots
+      ;;
+    esac
+    ;;
+  slot)
+    if [[ "${words[2]}" == merge ]]; then
+      slots=(${(f)"$(persist-revamped slots 2>/dev/null)"})
+      _describe 'slot' slots
+    fi
+    ;;
+  esac
+}
+
+_persist_revamped "$@"

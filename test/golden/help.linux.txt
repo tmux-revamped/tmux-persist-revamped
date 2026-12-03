@@ -1,0 +1,112 @@
+$ persist-revamped help
+persist-revamped - save every tmux session, window and pane, and restore them
+
+usage:
+  persist-revamped apply            bind the keys and start the timed save
+  persist-revamped save [SLOT]      save the server, to a named slot or last
+  persist-revamped restore [SLOT]   restore the last save or a slot
+  persist-revamped merge SESSION [SLOT]
+                                    restore one session when it is missing
+  persist-revamped slots            print the saved slot names
+  persist-revamped pick             pick a slot and restore it
+  persist-revamped preview [SLOT]   print the header and counts of a save
+  persist-revamped verify [SLOT]    check a save, exit 1 on a problem
+  persist-revamped auto             save when the interval has passed
+  persist-revamped event            save on a closed session or window
+  persist-revamped daemon           run the timed save
+  persist-revamped boot             restore once after the server starts
+  persist-revamped boot-install     install the login agent
+  persist-revamped boot-uninstall   remove the login agent
+  persist-revamped boot-sync        install or remove it by the boot option
+  persist-revamped doctor           check this machine
+  persist-revamped version          print the version
+  persist-revamped help             print this page
+
+options:
+  --interval MINUTES          minutes between two timed saves, 0 for none
+  --dir PATH                  the save folder
+  --scope-socket on|off       keep a separate folder per tmux socket
+  --halt-file PATH            while it exists, no restore runs at start
+  --processes LIST            programs to start again, added to the defaults
+  --restore-on-start on|off   restore once when the server starts
+  --boot-grace SECONDS        seconds after a restore with no timed save
+  --capture-panes on|off      save what each pane shows
+  --capture-args on|off       save the full command line of a program
+  --ai-resume on|off          resume the AI tool a pane ran
+  --redact LIST               programs whose panes are never captured
+  --backups COUNT             saves kept in the history of a slot
+  --event-debounce SECONDS    seconds between two event saves, 0 for none
+  --pre-save-hook COMMAND     run before a save
+  --post-save-hook COMMAND    run after a save
+  --pre-restore-hook COMMAND  run before a restore
+  --post-restore-hook COMMAND run after a restore
+  --rewrite-home on|off       rewrite the saved home folder to this one
+  --vim-sessions on|off       start vim with Session.vim when it exists
+  --stale-secs SECONDS        verify warns on a save older than this
+  --boot on|off               keep the login agent installed
+  --boot-command COMMAND      the tmux arguments the login agent runs
+  --boot-label LABEL          the login agent label
+  --theme NAME                the look: kodougu, catppuccin-mocha,
+                              catppuccin-latte, dracula, nord, gruvbox,
+                              tokyo-night or mono
+
+environment:
+  PERSIST_REVAMPED_<SETTING>   the same as the option of that name, such as
+                               PERSIST_REVAMPED_INTERVAL for --interval
+  PERSIST_REVAMPED_THEME       the look, when --theme is not given
+  PERSIST_REVAMPED_ACCENT      a colour such as #CBA6F7 for the accent
+  KODOUGU_THEME                the family look, when neither is given
+  KODOUGU_ACCENT               the family accent, when the tool's is unset
+  NO_COLOR                     turn colour off
+  XDG_STATE_HOME               the save folder is $XDG_STATE_HOME<path>
+  CLAUDE_CONFIG_DIR            where the Claude sessions are read from
+
+tmux options:
+  @persist_revamped_save_key           key that saves (default C-s)
+  @persist_revamped_restore_key        key that restores (default C-r)
+  @persist_revamped_pick_key           key of the slot picker (default none)
+  @persist_revamped_interval           minutes between saves (default 15)
+  @persist_revamped_dir                the save folder (default none)
+  @persist_revamped_scope_socket       per socket folders (default on)
+  @persist_revamped_halt_file          file that stops restore (default none)
+  @persist_revamped_processes          programs to start again (default none)
+  @persist_revamped_restore_on_start   restore at start (default off)
+  @persist_revamped_boot_grace         seconds without a save (default 60)
+  @persist_revamped_capture_panes      save pane contents (default off)
+  @persist_revamped_capture_args       save command lines (default off)
+  @persist_revamped_ai_resume          resume AI tools (default on)
+  @persist_revamped_redact             never capture these (default none)
+  @persist_revamped_backups            history kept (default 5)
+  @persist_revamped_event_debounce     event save gap (default 0)
+  @persist_revamped_pre_save_hook      command before a save (default none)
+  @persist_revamped_post_save_hook     command after a save (default none)
+  @persist_revamped_pre_restore_hook   command before a restore (default none)
+  @persist_revamped_post_restore_hook  command after a restore (default none)
+  @persist_revamped_rewrite_home       rewrite the home folder (default off)
+  @persist_revamped_vim_sessions       reopen vim sessions (default off)
+  @persist_revamped_stale_secs         verify age limit (default 0)
+  @persist_revamped_boot               login agent installed (default off)
+  @persist_revamped_boot_command       login agent arguments
+                                       (default new-session -d)
+  @persist_revamped_boot_label         login agent label
+                                       (default tmux-persist-revamped)
+  @persist_revamped_enable_logging     1 writes errors to a log (default none)
+  @revamped_theme                      the family look (default kodougu)
+
+notes:
+  A save is written to history/ under a timestamped name, and the slot is a
+  link to the newest. A save with no windows never replaces one that has
+  some. An option set to nothing in tmux means its default. The default
+  socket saves at the top of the folder, any other under servers<path>
+  save and restore print one sentence, so the keys discard it. The timed
+  save runs in a daemon that apply starts and that ends when another
+  process claims the ticker or the server is gone.
+  The login agent is a launchd agent on macOS and a systemd user unit on
+  Linux. It starts the tmux server at login.
+
+examples:
+  persist-revamped save
+  persist-revamped save work
+  persist-revamped --rewrite-home on restore work
+  persist-revamped merge work work
+exit 0

@@ -1,0 +1,246 @@
+.TH PERSIST-REVAMPED 1 "2026-11-20" "persist-revamped" "User Commands"
+.SH NAME
+persist-revamped \- save every tmux session, window and pane, and restore them
+.SH SYNOPSIS
+.B persist-revamped
+.RI [ options ]
+.I command
+.RI [ argument ...]
+.SH DESCRIPTION
+.B persist-revamped
+saves every session, window and pane of a tmux server to a file, saves again on
+a timer, and restores it all after a reboot. The tmux plugin binds two keys to
+it, and every key, popup and background job reaches the same commands.
+.PP
+Run with no command on a terminal, it offers a menu.
+.SH COMMANDS
+.TP
+.B apply
+Bind the keys, set the event hooks, start the timed save and run
+.B boot\-sync
+and
+.B boot
+in the background. The plugin entry point runs it.
+.TP
+.BR save " [" slot ]
+Save the server to the slot, or to the last save when no slot is given. The
+file goes into history/ under a timestamped name, and the slot is a link to
+the newest. A save with no windows never replaces one that has some.
+.TP
+.BR restore " [" slot ]
+Restore the last save or the slot. With nothing saved it says so in a tmux
+message and exits 0.
+.TP
+.BR merge " " session " [" slot ]
+Restore only that session, and only when the server has no session of that name.
+.TP
+.B slots
+Print the names of the saved slots, one per line.
+.TP
+.B pick
+Pick a slot with gum or fzf, and restore it.
+.TP
+.BR preview " [" slot ]
+Print the file, the schema, the home folder it came from and the counts of a
+save.
+.TP
+.BR verify " [" slot ]
+Check a save. Exits 1 on a missing file, a missing header, no windows or a
+save older than
+.BR \-\-stale\-secs .
+.TP
+.B auto
+Save when the interval has passed since the last timed save.
+.TP
+.B event
+Save when a session or window closed, at most once per
+.BR \-\-event\-debounce .
+.TP
+.B daemon
+Run the timed save. It ends when another process claims the ticker or the
+server is gone.
+.TP
+.B boot
+Restore once after the server starts, when
+.B \-\-restore\-on\-start
+is on and no halt file exists.
+.TP
+.B boot\-install
+Install the login agent: a launchd agent on macOS, a systemd user unit on Linux.
+.TP
+.B boot\-uninstall
+Remove the login agent.
+.TP
+.B boot\-sync
+Install or remove the login agent by the
+.B \-\-boot
+setting.
+.TP
+.B doctor
+Print one row per dependency and per check, each with its state. Exits 1 only
+when a required tool is missing.
+.TP
+.B version
+Print the version, then the tmux version.
+.TP
+.B help
+Print the help page.
+.SH OPTIONS
+Each option is also the tmux option
+.BI @persist_revamped_ setting
+with dashes written as underscores, and the environment variable
+.BI PERSIST_REVAMPED_ SETTING
+in capitals. The command line wins over the environment, the environment over
+the tmux option, and the tmux option over the default. An option set to nothing
+in tmux means its default.
+.TP
+.BI \-\-interval " minutes"
+Minutes between two timed saves, 0 for none. Default 15.
+.TP
+.BI \-\-dir " path"
+The save folder. Default
+.IR $XDG_STATE_HOME/tmux/persist .
+.TP
+.BI \-\-scope\-socket " on|off"
+Keep a folder per tmux socket. Default on.
+.TP
+.BI \-\-halt\-file " path"
+While the file exists, no restore runs at start.
+.TP
+.BI \-\-processes " list"
+Programs to start again after a restore, added to the defaults.
+.TP
+.BI \-\-restore\-on\-start " on|off"
+Restore once when the server starts. Default off.
+.TP
+.BI \-\-boot\-grace " seconds"
+Seconds after a restore with no timed save. Default 60.
+.TP
+.BI \-\-capture\-panes " on|off"
+Save what each pane shows. Default off.
+.TP
+.BI \-\-capture\-args " on|off"
+Save the full command line of a program. Default off.
+.TP
+.BI \-\-ai\-resume " on|off"
+Resume the AI tool a pane ran. Default on.
+.TP
+.BI \-\-redact " list"
+Programs whose panes are never captured, added to the defaults.
+.TP
+.BI \-\-backups " count"
+Saves kept in the history of a slot. Default 5.
+.TP
+.BI \-\-event\-debounce " seconds"
+Seconds between two event saves, 0 for none. Default 0.
+.TP
+.BI \-\-pre\-save\-hook " command"
+.TQ
+.BI \-\-post\-save\-hook " command"
+.TQ
+.BI \-\-pre\-restore\-hook " command"
+.TQ
+.BI \-\-post\-restore\-hook " command"
+Commands run around a save and a restore.
+.TP
+.BI \-\-rewrite\-home " on|off"
+Rewrite the saved home folder to the current one. Default off.
+.TP
+.BI \-\-vim\-sessions " on|off"
+Start vim with Session.vim when it exists. Default off.
+.TP
+.BI \-\-stale\-secs " seconds"
+Seconds after which verify warns, 0 for never. Default 0.
+.TP
+.BI \-\-boot " on|off"
+Keep the login agent installed. Default off.
+.TP
+.BI \-\-boot\-command " command"
+The tmux arguments the login agent runs. Default new\-session \-d.
+.TP
+.BI \-\-boot\-label " label"
+The login agent label. Default tmux\-persist\-revamped.
+.TP
+.BI \-\-theme " name"
+Colours of the terminal interface:
+.BR kodougu ,
+.BR catppuccin\-mocha ,
+.BR catppuccin\-latte ,
+.BR dracula ,
+.BR nord ,
+.BR gruvbox ,
+.B tokyo\-night
+or
+.BR mono .
+The default is
+.BR kodougu .
+.SH ENVIRONMENT
+.TP
+.B PERSIST_REVAMPED_THEME
+The theme when
+.B \-\-theme
+is not given.
+.TP
+.B PERSIST_REVAMPED_ACCENT
+A colour such as #CBA6F7 that replaces the accent of the theme.
+.TP
+.B KODOUGU_THEME
+The theme of every kodougu and tmux-revamped tool, when neither
+.B \-\-theme
+nor
+.B PERSIST_REVAMPED_THEME
+is set.
+.TP
+.B KODOUGU_ACCENT
+The accent of every kodougu and tmux-revamped tool, when
+.B PERSIST_REVAMPED_ACCENT
+is not set.
+.TP
+.B NO_COLOR
+Turns colour off in every theme.
+.TP
+.B XDG_STATE_HOME
+The default save folder is
+.IR $XDG_STATE_HOME/tmux/persist .
+.TP
+.B CLAUDE_CONFIG_DIR
+Where the Claude sessions are read from.
+.SH TMUX OPTIONS
+.TP
+.B @persist_revamped_save_key
+Key that saves. Default C\-s.
+.TP
+.B @persist_revamped_restore_key
+Key that restores. Default C\-r.
+.TP
+.B @persist_revamped_pick_key
+Key of the slot picker. No default. A key set to off binds nothing.
+.TP
+.B @persist_revamped_enable_logging
+1 writes errors to
+.IR ~/.tmux/persist-revamped-logs .
+.TP
+.B @revamped_theme
+The theme of every tmux-revamped tool, when nothing else sets one.
+.PP
+The other options carry the name of the setting under
+.BR OPTIONS .
+.SH FILES
+.TP
+.I last.txt
+The last save, a link into history/.
+.TP
+.I slots/NAME.txt
+A named save, a link into slots/history/.
+.TP
+.I servers/NAME/
+The folder of a tmux server that is not the default socket.
+.TP
+.I no-restore
+The halt file, when no other path is set.
+.SH EXIT STATUS
+0 on success, 1 on any failure.
+.SH SEE ALSO
+.BR tmux (1),
+.BR gum (1),
+.BR fzf (1)

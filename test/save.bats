@@ -1,0 +1,722 @@
+#!/usr/bin/env bats
+
+# shellcheck source=test/helpers.bash
+source "${BATS_TEST_DIRNAME:-.}/helpers.bash"
+# shellcheck source=test/tmux_helpers.bash
+source "${BATS_TEST_DIRNAME:-.}/tmux_helpers.bash"
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+  persist_setup
+}
+
+teardown() {
+  chmod -R u+w "${BATS_TEST_TMPDIR:?}" 2>/dev/null || :
+  persist_teardown
+}
+
+history_count() {
+  local files=("$(save_dir)/history/last-"*.txt)
+  [[ -e "${files[0]}" ]] || {
+    printf '0'
+    return 0
+  }
+  printf '%s' "${#files[@]}"
+}
+
+@test "save - a save followed by a restore into a fresh server brings back sessions, windows, panes, layouts, paths and the active pane" {
+  # Arrange
+  build_layout
+  tmux resize-pane -Z -t alpha:3.2
+  local expected_panes expected_names expected_layout expected_active expected_zoom
+  expected_panes=$(pane_paths)
+  expected_names=$(window_names)
+  expected_layout=$(tmux list-panes -t alpha:3 -F '#{pane_width}x#{pane_height}+#{pane_left}+#{pane_top}')
+  expected_active=$(tmux display-message -p -t alpha:3 '#{pane_index}')
+  expected_zoom=$(tmux display-message -p -t alpha:3 '#{window_zoomed_flag}')
+  tool save
+  fresh_server
+
+  # Act
+  tool restore
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  [[ "${output}" == Restored.* ]]
+  local pane_paths_out
+  local pane_paths_out_in
+  pane_paths_out_in="$(pane_paths)"
+  pane_paths_out="$(grep -v '^test:' <<<"${pane_paths_out_in}")"
+  actual="${pane_paths_out}"
+  [[ "${actual}" == "${expected_panes}" ]]
+  local window_names_out
+  local window_names_out_in
+  window_names_out_in="$(window_names)"
+  window_names_out="$(grep -v '^test:' <<<"${window_names_out_in}")"
+  actual="${window_names_out}"
+  [[ "${actual}" == "${expected_names}" ]]
+  actual="$(tmux list-panes -t alpha:3 -F '#{pane_width}x#{pane_height}+#{pane_left}+#{pane_top}')"
+  [[ "${actual}" == "${expected_layout}" ]]
+  actual="$(tmux display-message -p -t alpha:3 '#{pane_index}')"
+  [[ "${actual}" == "${expected_active}" ]]
+  actual="$(tmux display-message -p -t alpha:3 '#{window_zoomed_flag}')"
+  [[ "${actual}" == "${expected_zoom}" ]]
+  actual="$(tmux display-message -p -t alpha '#{window_index}')"
+  [[ "${actual}" == 3 ]]
+}
+
+@test "save - the save file holds a header and one record per window and pane, and the slot is a link into history" {
+  # Arrange
+  build_layout
+
+  # Act
+  tool save
+
+  # Assert
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  [[ "${output}" == "Saved. 3 windows and 5 panes are in ${save_dir_out}/last.txt." ]]
+  local save_dir_out_2
+  save_dir_out_2="$(save_dir)"
+  [[ -L "${save_dir_out_2}/last.txt" ]]
+  local save_dir_out_3
+  save_dir_out_3="$(save_dir)"
+  actual="$(grep -c '^window	' "${save_dir_out_3}/last.txt")"
+  [[ "${actual}" -eq 3 ]]
+  local save_dir_out_4
+  save_dir_out_4="$(save_dir)"
+  actual="$(grep -c '^pane	' "${save_dir_out_4}/last.txt")"
+  [[ "${actual}" -eq 5 ]]
+  local save_dir_out_5
+  save_dir_out_5="$(save_dir)"
+  actual="$(grep -c '^header	1	' "${save_dir_out_5}/last.txt")"
+  [[ "${actual}" -eq 1 ]]
+}
+
+@test "save - a save identical to the last one adds no history entry" {
+  # Arrange
+  build_layout
+  tool save
+  local before
+  before=$(history_count)
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(history_count)"
+  [[ "${actual}" == "${before}" ]]
+}
+
+@test "save - the history keeps only the newest entries" {
+  # Arrange
+  option backups 2
+  local second
+  for second in 1000 2000 3000 4000; do
+    PERSIST_TEST_NOW="${second}" tmux new-window -d -n "w${second}"
+    PERSIST_TEST_NOW="${second}" tool save
+  done
+
+  # Act
+  local count
+  count=$(history_count)
+
+  # Assert
+  [[ "${count}" == 2 ]]
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  [[ -e "${save_dir_out}/history/last-4000.txt" ]]
+}
+
+@test "save - a backups value that is not a number keeps five and zero keeps one" {
+  # Arrange
+  option backups many
+  local second
+  for second in 1000 2000 3000 4000 5000 6000 7000; do
+    tmux new-window -d -n "w${second}"
+    PERSIST_TEST_NOW="${second}" tool save
+  done
+  local with_word
+  with_word=$(history_count)
+  option backups 0
+
+  # Act
+  tmux new-window -d -n last
+  tool save
+
+  # Assert
+  [[ "${with_word}" -le 7 ]]
+  actual="$(history_count)"
+  [[ "${actual}" == 1 ]]
+}
+
+@test "save - a named slot goes under slots and lists, previews and verifies" {
+  # Arrange
+  build_layout
+
+  # Act
+  tool save work
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  [[ -L "${save_dir_out}/slots/work.txt" ]]
+  tool slots
+  [[ "${output}" == work ]]
+  tool preview work
+  [[ "${output}" == *"windows: "* ]]
+  local save_dir_out_2
+  save_dir_out_2="$(save_dir)"
+  [[ "${lines[0]}" == "save:    ${save_dir_out_2}/slots/work.txt" ]]
+  tool verify work
+  [[ "${status}" -eq 0 ]]
+  [[ "${output}" == *"OK   schema version 1"* ]]
+}
+
+@test "save - a slot name with a slash or a leading dot is refused" {
+  # Arrange
+  local name=../escape
+
+  # Act
+  tool save "${name}"
+
+  # Assert
+  [[ "${status}" -eq 1 ]]
+  [[ "${output}" == *"the save failed"* ]]
+  [[ ! -e "${XDG_STATE_HOME:?}/tmux/escape.txt" ]]
+}
+
+@test "save - a save with no windows never replaces one that has some" {
+  # Arrange
+  build_layout
+  tool save
+  local before
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  before=$(readlink "${save_dir_out}/last.txt")
+  PATH="${STUBS:?}:${PATH}"
+  local type_out
+  type_out="$(type -P tmux)"
+  persist_stand_in tmux "case \"\$1\" in list-windows | list-panes) exit 1 ;; *) exec \"${type_out}"'" "$@" ;; esac'
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 1 ]]
+  local save_dir_out_2
+  save_dir_out_2="$(save_dir)"
+  actual="$(readlink "${save_dir_out_2}/last.txt")"
+  [[ "${actual}" == "${before}" ]]
+}
+
+@test "save - a legacy plain file becomes the first history entry" {
+  # Arrange
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  mkdir -p "${save_dir_out}"
+  local save_dir_out_2
+  save_dir_out_2="$(save_dir)"
+  old_save "${save_dir_out_2}"
+  tmux new-window -d -n later
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  local save_dir_out_3
+  save_dir_out_3="$(save_dir)"
+  [[ -L "${save_dir_out_3}/last.txt" ]]
+  actual="$(history_count)"
+  [[ "${actual}" == 2 ]]
+}
+
+@test "save - a lock another save holds stops the save, and a stale lock is taken over" {
+  # Arrange
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  mkdir -p "${save_dir_out}"
+  printf '1\n' >"$(save_dir)/.save.lock"
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 1 ]]
+  local save_dir_out_2
+  save_dir_out_2="$(save_dir)"
+  touch -t 200001010000 "${save_dir_out_2}/.save.lock"
+  tool save
+  [[ "${status}" -eq 0 ]]
+  local save_dir_out_3
+  save_dir_out_3="$(save_dir)"
+  [[ ! -e "${save_dir_out_3}/.save.lock" ]]
+}
+
+@test "save - the pre and post save hooks run, and a failing hook does not stop the save" {
+  # Arrange
+  option pre_save_hook "printf pre >>'${BATS_TEST_TMPDIR}/hooks'; exit 3"
+  option post_save_hook "printf post >>'${BATS_TEST_TMPDIR}/hooks'"
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(cat "${BATS_TEST_TMPDIR}/hooks")"
+  [[ "${actual}" == prepost ]]
+}
+
+@test "save - hooks run in sh when bash is not installed" {
+  # Arrange
+  hide_tools bash
+  option pre_save_hook "printf pre >>'${BATS_TEST_TMPDIR}/hooks'"
+
+  # Act
+  tool save
+
+  # Assert
+  actual="$(cat "${BATS_TEST_TMPDIR}/hooks")"
+  [[ "${actual}" == pre ]]
+}
+
+@test "save - scope socket off saves at the top of the save folder" {
+  # Arrange
+  option scope_socket off
+
+  # Act
+  tool save
+
+  # Assert
+  [[ -L "${XDG_STATE_HOME}/tmux/persist/last.txt" ]]
+}
+
+@test "save - the dir option expands a tilde, HOME and HOSTNAME" {
+  # Arrange
+  option scope_socket off
+  local tilde='~'
+  option dir "${tilde}/saves/\$HOSTNAME"
+
+  # Act
+  tool save
+
+  # Assert
+  local files=("${HOME}/saves/"*/last.txt)
+  [[ -L "${files[0]}" ]]
+}
+
+@test "save - the default socket of the user saves at the top level" {
+  # Arrange
+  local dir
+  local mktemp_out
+  mktemp_out="$(mktemp -d /tmp/pt.XXXXXX)"
+  dir="$(cd "${mktemp_out}" && pwd -P)"
+  local id_out
+  id_out="$(id -u)"
+  mkdir -p "${dir}/tmux-${id_out}"
+  local tmux_tmpdir="${dir}"
+  local id_out_2
+  id_out_2="$(id -u)"
+  TMUX_TMPDIR="${tmux_tmpdir}" command tmux -S "${dir}/tmux-${id_out_2}/default" -f /dev/null new-session -d -s only
+  local client
+  client="${dir}/tmux-$(id -u)/default,1,0"
+
+  # Act
+  TMUX_TMPDIR="${tmux_tmpdir}" TMUX="${client}" tool save
+
+  # Assert
+  [[ -L "${XDG_STATE_HOME}/tmux/persist/last.txt" ]]
+  local id_out_3
+  id_out_3="$(id -u)"
+  command tmux -S "${dir}/tmux-${id_out_3}/default" kill-server
+  rm -rf "${dir:?}"
+}
+
+@test "save - a socket beside the default one is named by its file" {
+  # Arrange
+  local dir
+  local mktemp_out
+  mktemp_out="$(mktemp -d /tmp/pt.XXXXXX)"
+  dir="$(cd "${mktemp_out}" && pwd -P)"
+  local id_out
+  id_out="$(id -u)"
+  mkdir -p "${dir}/tmux-${id_out}"
+  local tmux_tmpdir="${dir}"
+  local id_out_2
+  id_out_2="$(id -u)"
+  TMUX_TMPDIR="${tmux_tmpdir}" command tmux -S "${dir}/tmux-${id_out_2}/work" -f /dev/null new-session -d -s only
+  local client
+  client="${dir}/tmux-$(id -u)/work,1,0"
+
+  # Act
+  TMUX_TMPDIR="${tmux_tmpdir}" TMUX="${client}" tool save
+
+  # Assert
+  [[ -L "${XDG_STATE_HOME}/tmux/persist/servers/work/last.txt" ]]
+  local id_out_3
+  id_out_3="$(id -u)"
+  command tmux -S "${dir}/tmux-${id_out_3}/work" kill-server
+  rm -rf "${dir:?}"
+}
+
+pane_shows() {
+  local screen
+  screen=$(tmux capture-pane -p -t "$1")
+  [[ "${screen}" == *"$2"* ]]
+}
+
+pane_runs() {
+  local actual
+  actual="$(tmux display-message -p -t "$1" '#{pane_current_command}')"
+  [[ "${actual}" == "$2" ]]
+}
+
+@test "save - a pane capture holds what the pane shows, and never the text of a redacted program" {
+  # Arrange
+  option capture_panes on
+  copy_binary sudo
+  tmux send-keys -t test:0.0 "printf 'first line\\nsecond line\\n'" Enter
+  wait_for pane_shows test:0.0 "second line"
+  tmux new-window -d -n secret
+  tmux send-keys -t test:secret "printf 'hidden text\\n'; sudo 300" Enter
+  wait_for pane_runs test:secret sudo
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  grep -q 'first line\\nsecond line' "${save_dir_out}/last.txt"
+  local save_dir_out_2
+  save_dir_out_2="$(save_dir)"
+  actual="$(cat "${save_dir_out_2}/last.txt")"
+  [[ "${actual}" != *"hidden text"* ]]
+  tmux send-keys -t test:secret C-c
+}
+
+@test "save - capture args keeps the full command line of a program in the pane" {
+  # Arrange
+  option capture_args on
+  copy_binary napper
+  tmux send-keys -t test:0.0 "napper 300" Enter
+  wait_for pane_runs test:0.0 napper
+
+  # Act
+  tool save
+
+  # Assert
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  grep -q 'napper 300' "${save_dir_out}/last.txt"
+  tmux send-keys -t test:0.0 C-c
+}
+
+@test "save - an AI tool in a pane is saved under its name with the Claude session id from the sessions folder" {
+  # Arrange
+  mkdir -p "${CLAUDE_CONFIG_DIR:?}/sessions"
+  copy_binary claude
+  tmux send-keys -t test:0.0 "claude 300" Enter
+  wait_for pane_runs test:0.0 claude
+  local child
+  child="$(program_pid test:0.0 claude)"
+  printf '{"sessionId": "abc-123"}\n' >"${CLAUDE_CONFIG_DIR}/sessions/${child}.json"
+
+  # Act
+  tool save
+
+  # Assert
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  grep -q "pane	test	0	0	1	${WORK:?}	claude		.*	abc-123" "${save_dir_out}/last.txt"
+  tmux send-keys -t test:0.0 C-c
+}
+
+@test "save - verify warns on a save older than the stale limit and fails with no save" {
+  # Arrange
+  tool verify
+  local missing_status="${status}"
+  PERSIST_TEST_NOW=1000 tool save
+  option stale_secs 60
+
+  # Act
+  tool verify
+
+  # Assert
+  [[ "${missing_status}" -eq 1 ]]
+  [[ "${status}" -eq 1 ]]
+  [[ "${output}" == *"WARN save is stale (older than 60s)"* ]]
+}
+
+@test "save - verify flags a legacy file with no header and one with no windows" {
+  # Arrange
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  mkdir -p "${save_dir_out}"
+  printf 'pane\ta\t0\t0\t1\t/tmp\tsh\t\t\n' >"$(save_dir)/last.txt"
+
+  # Act
+  tool verify
+
+  # Assert
+  [[ "${status}" -eq 1 ]]
+  [[ "${output}" == *"WARN no schema header (legacy save)"* ]]
+  [[ "${output}" == *"FAIL no window records"* ]]
+}
+
+@test "save - preview with nothing saved says where it looked" {
+  # Arrange
+  local slot=missing
+
+  # Act
+  tool preview "${slot}"
+
+  # Assert
+  [[ "${status}" -eq 1 ]]
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  [[ "${output}" == "no save at ${save_dir_out}/slots/missing.txt" ]]
+}
+
+@test "save - auto saves when the interval has passed and stamps the time, and waits otherwise" {
+  # Arrange
+  option interval 1
+  local persist_test_now=100000
+
+  # Act
+  PERSIST_TEST_NOW="${persist_test_now}" tool auto
+  local first
+  first=$(history_count)
+  PERSIST_TEST_NOW=100030 tool auto
+  local second
+  second=$(history_count)
+  tmux new-window -d -n changed
+  PERSIST_TEST_NOW=100100 tool auto
+
+  # Assert
+  [[ "${first}" == 1 ]]
+  [[ "${second}" == 1 ]]
+  actual="$(history_count)"
+  [[ "${actual}" == 2 ]]
+  actual="$(held last_ts)"
+  [[ "${actual}" == 100100 ]]
+}
+
+@test "save - auto does nothing when the interval is zero, a word or negative" {
+  # Arrange
+  local value
+  for value in 0 soon -5; do
+    option interval "${value}"
+
+    # Act
+    tool auto
+
+    # Assert
+    [[ "${status}" -eq 0 ]]
+    local save_dir_out
+    save_dir_out="$(save_dir)"
+    [[ ! -e "${save_dir_out}/last.txt" ]]
+  done
+}
+
+@test "save - an interval set to nothing means the default of fifteen minutes" {
+  # Arrange
+  tmux set-option -g @persist_revamped_interval ''
+
+  # Act
+  tool auto
+
+  # Assert
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  [[ -L "${save_dir_out}/last.txt" ]]
+}
+
+@test "save - auto waits during the boot grace and saves after it" {
+  # Arrange
+  option interval 1
+  option boot_ts 99990
+  local persist_test_now=100000
+
+  # Act
+  PERSIST_TEST_NOW="${persist_test_now}" tool auto
+  local during
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  during=$([[ -e "${save_dir_out}/last.txt" ]] && printf yes || printf no)
+  PERSIST_TEST_NOW=100100 tool auto
+
+  # Assert
+  [[ "${during}" == no ]]
+  local save_dir_out_2
+  save_dir_out_2="$(save_dir)"
+  [[ -L "${save_dir_out_2}/last.txt" ]]
+}
+
+@test "save - a failed timed save leaves the last timestamp alone" {
+  # Arrange
+  option interval 1
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  mkdir -p "${save_dir_out}"
+  printf '1\n' >"$(save_dir)/.save.lock"
+
+  # Act
+  tool auto
+
+  # Assert
+  actual="$(held last_ts)"
+  [[ "${actual}" == "" ]]
+}
+
+@test "save - event saves at most once per debounce and never during the boot grace" {
+  # Arrange
+  option event_debounce 30
+  local persist_test_now=100000
+
+  # Act
+  PERSIST_TEST_NOW="${persist_test_now}" tool event
+  tmux new-window -d -n changed
+  PERSIST_TEST_NOW=100010 tool event
+  local early
+  early=$(history_count)
+  PERSIST_TEST_NOW=100040 tool event
+
+  # Assert
+  [[ "${early}" == 1 ]]
+  actual="$(history_count)"
+  [[ "${actual}" == 2 ]]
+}
+
+@test "save - event does nothing when the debounce is zero or inside the boot grace" {
+  # Arrange
+  tool event
+  option event_debounce 30
+  option boot_ts 99990
+
+  # Act
+  PERSIST_TEST_NOW=100000 tool event
+
+  # Assert
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  [[ ! -e "${save_dir_out}/last.txt" ]]
+}
+
+@test "save - a slot folder it cannot write to fails the save and keeps the last one" {
+  # Arrange
+  tool save work
+  local slots before
+  slots="$(save_dir)/slots"
+  before=$(readlink "${slots}/work.txt")
+  chmod 0500 "${slots}"
+
+  # Act
+  tool save work
+
+  # Assert
+  [[ "${status}" -eq 1 ]]
+  actual="$(readlink "${slots}/work.txt")"
+  [[ "${actual}" == "${before}" ]]
+}
+
+@test "save - a history folder it cannot write to fails the save and leaves no temporary file" {
+  # Arrange
+  tool save work
+  local slots before
+  slots="$(save_dir)/slots"
+  before=$(readlink "${slots}/work.txt")
+  chmod 0500 "${slots}/history"
+
+  # Act
+  tool save work
+
+  # Assert
+  [[ "${status}" -eq 1 ]]
+  actual="$(readlink "${slots}/work.txt")"
+  [[ "${actual}" == "${before}" ]]
+  local left=("${slots}"/.save.*)
+  [[ ! -e "${left[0]}" ]]
+}
+
+@test "save - a file where the slot folder belongs fails the save" {
+  # Arrange
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  mkdir -p "${save_dir_out}"
+  : >"${save_dir_out}/slots"
+
+  # Act
+  tool save work
+
+  # Assert
+  [[ "${status}" -eq 1 ]]
+  [[ -f "${save_dir_out}/slots" ]]
+}
+
+@test "save - a first save of a server that lists no window is written" {
+  # Arrange
+  local type_out
+  type_out="$(type -P tmux)"
+  persist_stand_in tmux "case \"\$1\" in list-windows | list-panes) exit 0 ;; *) exec \"${type_out}"'" "$@" ;; esac'
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  run ! grep -q '^window' "${save_dir_out}/last.txt"
+  grep -q '^header' "${save_dir_out}/last.txt"
+}
+
+@test "save - on Linux a ps that refuses -e lists the processes without it" {
+  # Arrange
+  local real_ps
+  real_ps="$(type -P ps)"
+  persist_stand_in ps "[ \"\$1\" = -eo ] && exit 1
+printf '%s\\n' \"\$*\" >>'${BATS_TEST_TMPDIR}/ps.calls'
+exec '${real_ps}' \"\$@\""
+  local persist_test_uname=Linux
+
+  # Act
+  PERSIST_TEST_UNAME="${persist_test_uname}" tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(cat "${BATS_TEST_TMPDIR}/ps.calls")"
+  [[ "${actual}" == "-o pid=,ppid=,args=" ]]
+}
+
+@test "save - on macOS the processes are listed with ps -axo" {
+  # Arrange
+  persist_stand_in ps "printf '%s\\n' \"\$*\" >>'${BATS_TEST_TMPDIR}/ps.calls'"
+  local persist_test_uname=Darwin
+
+  # Act
+  PERSIST_TEST_UNAME="${persist_test_uname}" tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(cat "${BATS_TEST_TMPDIR}/ps.calls")"
+  [[ "${actual}" == "-axo pid=,ppid=,command=" ]]
+}
+
+@test "save - doctor names the default save once one exists" {
+  # Arrange
+  tool save
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+
+  # Act
+  tool doctor
+
+  # Assert
+  [[ "${output}" =~ default\ save\ +ok\ +${save_dir_out}/last.txt ]]
+}

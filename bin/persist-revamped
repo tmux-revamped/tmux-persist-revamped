@@ -1,0 +1,482 @@
+#!/bin/sh
+[ -n "${ZSH_VERSION:-}" ] && emulate sh
+set -u
+
+persist_revamped_self="$0"
+case "${persist_revamped_self}" in
+*/*) ;;
+*) persist_revamped_self="$(command -v -- "${persist_revamped_self}")" || exit ;;
+esac
+persist_revamped_lib="$(cd "${persist_revamped_self%/*}/../lib" && pwd)" || exit 1
+
+for persist_revamped_inherited in $(env | sed -n -e 's/^\(REVAMPED_[A-Za-z0-9_]*\)=.*/\1/p' -e 's/^\(PERSIST_REVAMPED_[A-Za-z0-9_]*_LOADED\)=.*/\1/p'); do
+  case "${persist_revamped_inherited}" in
+  REVAMPED_TEST_*) continue ;;
+  *) unset "${persist_revamped_inherited}" ;;
+  esac
+done
+
+REVAMPED_LIB="${persist_revamped_lib}"
+# shellcheck source=SCRIPTDIR/../lib/core.sh
+. "${REVAMPED_LIB}/core.sh" || exit
+# shellcheck source=SCRIPTDIR/../lib/state.sh
+. "${REVAMPED_LIB}/state.sh" || exit
+# shellcheck source=SCRIPTDIR/../lib/keys.sh
+. "${REVAMPED_LIB}/keys.sh" || exit
+# shellcheck source=SCRIPTDIR/../lib/restore.sh
+. "${REVAMPED_LIB}/restore.sh" || exit
+
+persist_revamped_interface() {
+  REVAMPED_UI_NAME=persist-revamped REVAMPED_UI_VERSION="${PERSIST_REVAMPED_VERSION}" REVAMPED_UI_TAGLINE="every session, window and pane, saved and restored"
+  if [ -n "${PERSIST_REVAMPED_ACCENT:-}" ]; then
+    REVAMPED_UI_ACCENT_CHOICE="${PERSIST_REVAMPED_ACCENT}" REVAMPED_UI_ACCENT_NAME=PERSIST_REVAMPED_ACCENT
+  fi
+  # shellcheck source=SCRIPTDIR/../lib/cli.sh
+  . "${REVAMPED_LIB}/cli.sh" || return
+  # shellcheck source=SCRIPTDIR/../lib/doctor.sh
+  . "${REVAMPED_LIB}/doctor.sh"
+}
+
+persist_revamped_usage() {
+  persist_revamped_interface || return
+  revamped_cli_usage_error "$1"
+}
+
+persist_revamped_bad() {
+  persist_revamped_interface || return
+  revamped_cli_die "$1"
+}
+
+persist_revamped_help() {
+  revamped_cli_help_page <<'HELP'
+persist-revamped - save every tmux session, window and pane, and restore them
+
+usage:
+  persist-revamped apply            bind the keys and start the timed save
+  persist-revamped save [SLOT]      save the server, to a named slot or last
+  persist-revamped restore [SLOT]   restore the last save or a slot
+  persist-revamped merge SESSION [SLOT]
+                                    restore one session when it is missing
+  persist-revamped slots            print the saved slot names
+  persist-revamped pick             pick a slot and restore it
+  persist-revamped preview [SLOT]   print the header and counts of a save
+  persist-revamped verify [SLOT]    check a save, exit 1 on a problem
+  persist-revamped auto             save when the interval has passed
+  persist-revamped event            save on a closed session or window
+  persist-revamped daemon           run the timed save
+  persist-revamped boot             restore once after the server starts
+  persist-revamped boot-install     install the login agent
+  persist-revamped boot-uninstall   remove the login agent
+  persist-revamped boot-sync        install or remove it by the boot option
+  persist-revamped doctor           check this machine
+  persist-revamped version          print the version
+  persist-revamped help             print this page
+
+options:
+  --interval MINUTES          minutes between two timed saves, 0 for none
+  --dir PATH                  the save folder
+  --scope-socket on|off       keep a separate folder per tmux socket
+  --halt-file PATH            while it exists, no restore runs at start
+  --processes LIST            programs to start again, added to the defaults
+  --restore-on-start on|off   restore once when the server starts
+  --boot-grace SECONDS        seconds after a restore with no timed save
+  --capture-panes on|off      save what each pane shows
+  --capture-args on|off       save the full command line of a program
+  --ai-resume on|off          resume the AI tool a pane ran
+  --redact LIST               programs whose panes are never captured
+  --backups COUNT             saves kept in the history of a slot
+  --event-debounce SECONDS    seconds between two event saves, 0 for none
+  --pre-save-hook COMMAND     run before a save
+  --post-save-hook COMMAND    run after a save
+  --pre-restore-hook COMMAND  run before a restore
+  --post-restore-hook COMMAND run after a restore
+  --rewrite-home on|off       rewrite the saved home folder to this one
+  --vim-sessions on|off       start vim with Session.vim when it exists
+  --stale-secs SECONDS        verify warns on a save older than this
+  --boot on|off               keep the login agent installed
+  --boot-command COMMAND      the tmux arguments the login agent runs
+  --boot-label LABEL          the login agent label
+  --theme NAME                the look: kodougu, catppuccin-mocha,
+                              catppuccin-latte, dracula, nord, gruvbox,
+                              tokyo-night or mono
+
+environment:
+  PERSIST_REVAMPED_<SETTING>   the same as the option of that name, such as
+                               PERSIST_REVAMPED_INTERVAL for --interval
+  PERSIST_REVAMPED_THEME       the look, when --theme is not given
+  PERSIST_REVAMPED_ACCENT      a colour such as #CBA6F7 for the accent
+  KODOUGU_THEME                the family look, when neither is given
+  KODOUGU_ACCENT               the family accent, when the tool's is unset
+  NO_COLOR                     turn colour off
+  XDG_STATE_HOME               the save folder is $XDG_STATE_HOME/tmux/persist
+  CLAUDE_CONFIG_DIR            where the Claude sessions are read from
+
+tmux options:
+  @persist_revamped_save_key           key that saves (default C-s)
+  @persist_revamped_restore_key        key that restores (default C-r)
+  @persist_revamped_pick_key           key of the slot picker (default none)
+  @persist_revamped_interval           minutes between saves (default 15)
+  @persist_revamped_dir                the save folder (default none)
+  @persist_revamped_scope_socket       per socket folders (default on)
+  @persist_revamped_halt_file          file that stops restore (default none)
+  @persist_revamped_processes          programs to start again (default none)
+  @persist_revamped_restore_on_start   restore at start (default off)
+  @persist_revamped_boot_grace         seconds without a save (default 60)
+  @persist_revamped_capture_panes      save pane contents (default off)
+  @persist_revamped_capture_args       save command lines (default off)
+  @persist_revamped_ai_resume          resume AI tools (default on)
+  @persist_revamped_redact             never capture these (default none)
+  @persist_revamped_backups            history kept (default 5)
+  @persist_revamped_event_debounce     event save gap (default 0)
+  @persist_revamped_pre_save_hook      command before a save (default none)
+  @persist_revamped_post_save_hook     command after a save (default none)
+  @persist_revamped_pre_restore_hook   command before a restore (default none)
+  @persist_revamped_post_restore_hook  command after a restore (default none)
+  @persist_revamped_rewrite_home       rewrite the home folder (default off)
+  @persist_revamped_vim_sessions       reopen vim sessions (default off)
+  @persist_revamped_stale_secs         verify age limit (default 0)
+  @persist_revamped_boot               login agent installed (default off)
+  @persist_revamped_boot_command       login agent arguments
+                                       (default new-session -d)
+  @persist_revamped_boot_label         login agent label
+                                       (default tmux-persist-revamped)
+  @persist_revamped_enable_logging     1 writes errors to a log (default none)
+  @revamped_theme                      the family look (default kodougu)
+
+notes:
+  A save is written to history/ under a timestamped name, and the slot is a
+  link to the newest. A save with no windows never replaces one that has
+  some. An option set to nothing in tmux means its default. The default
+  socket saves at the top of the folder, any other under servers/NAME.
+  save and restore print one sentence, so the keys discard it. The timed
+  save runs in a daemon that apply starts and that ends when another
+  process claims the ticker or the server is gone.
+  The login agent is a launchd agent on macOS and a systemd user unit on
+  Linux. It starts the tmux server at login.
+
+examples:
+  persist-revamped save
+  persist-revamped save work
+  persist-revamped --rewrite-home on restore work
+  persist-revamped merge work work
+HELP
+}
+
+persist_revamped_show_version() {
+  persist_revamped_show_version_tmux=$(tmux -V 2>/dev/null) || persist_revamped_show_version_tmux=missing
+  printf '%s %s\n' persist-revamped "${PERSIST_REVAMPED_VERSION}"
+  printf 'tmux: %s\n' "${persist_revamped_show_version_tmux#tmux }"
+}
+
+persist_revamped_tool_version() {
+  persist_revamped_tool_version_raw=$("$1" --version 2>/dev/null) || persist_revamped_tool_version_raw=""
+  PERSIST_REVAMPED_OUT=$(revamped_doctor_version "${persist_revamped_tool_version_raw}")
+}
+
+persist_revamped_doctor_tool() {
+  if revamped_has_command "$1"; then
+    persist_revamped_doctor_tool_path=$(command -v "$1") || return
+    persist_revamped_tool_version "$1" || return
+    revamped_doctor_line "$1" ok "${persist_revamped_doctor_tool_path}${PERSIST_REVAMPED_OUT:+, ${PERSIST_REVAMPED_OUT}}"
+    return 0
+  fi
+  revamped_doctor_line "$1" warn "$2"
+}
+
+persist_revamped_doctor_agent_tool() {
+  if revamped_is_macos; then
+    persist_revamped_doctor_tool launchctl "launchctl comes with macOS, so the login agent cannot load" || return
+    return 0
+  fi
+  persist_revamped_doctor_tool systemctl "systemd is missing, so the login agent cannot be enabled"
+}
+
+persist_revamped_doctor_save() {
+  persist_save_dir || return
+  persist_revamped_doctor_dir="${PERSIST_REVAMPED_OUT}"
+  revamped_doctor_line "save folder" ok "${persist_revamped_doctor_dir}"
+  persist_slot_file "${persist_revamped_doctor_dir}" ""
+  if [ -f "${PERSIST_REVAMPED_OUT}" ]; then
+    revamped_doctor_line "default save" ok "${PERSIST_REVAMPED_OUT}"
+  else
+    revamped_doctor_line "default save" warn "none yet, press the save key or run persist-revamped save"
+  fi
+  persist_halt_file || return
+  if [ -f "${PERSIST_REVAMPED_OUT}" ]; then
+    revamped_doctor_line restore warn "halted by ${PERSIST_REVAMPED_OUT}"
+  else
+    revamped_doctor_line restore ok "no halt file at ${PERSIST_REVAMPED_OUT}"
+  fi
+}
+
+persist_revamped_doctor_boot() {
+  if persist_agent_exists; then
+    revamped_doctor_line "login agent" ok "installed"
+    return 0
+  fi
+  revamped_doctor_line "login agent" warn "not installed, set @persist_revamped_boot to on"
+}
+
+persist_revamped_doctor_settings() {
+  persist_revamped_doctor_rows=$(persist_setting_rows) || return
+  revamped_doctor_settings "${PERSIST_REVAMPED_KINDS}" "${persist_revamped_doctor_rows}"
+}
+
+persist_revamped_doctor_keys() {
+  PERSIST_REVAMPED_KEYS=$(persist_held) || return
+  persist_revamped_doctor_skipped=""
+  persist_opt save_key || return
+  if [ "${PERSIST_REVAMPED_OUT}" = "${PERSIST_REVAMPED_DEFAULT_SAVE_KEY}" ]; then
+    persist_revamped_doctor_check "${PERSIST_REVAMPED_OUT}"
+  fi
+  persist_opt restore_key || return
+  if [ "${PERSIST_REVAMPED_OUT}" = "${PERSIST_REVAMPED_DEFAULT_RESTORE_KEY}" ]; then
+    persist_revamped_doctor_check "${PERSIST_REVAMPED_OUT}"
+  fi
+  if [ -n "${persist_revamped_doctor_skipped}" ]; then
+    revamped_doctor_line keys warn "already bound and left alone: ${persist_revamped_doctor_skipped}"
+    return 0
+  fi
+  revamped_doctor_line keys ok "every key it binds is free or its own"
+}
+
+persist_revamped_doctor_check() {
+  case " ${PERSIST_REVAMPED_KEYS}" in
+  *" $1 "*) persist_revamped_doctor_skipped="${persist_revamped_doctor_skipped}${persist_revamped_doctor_skipped:+ }$1" ;;
+  *) ;;
+  esac
+}
+
+persist_revamped_doctor() {
+  revamped_doctor_tmux
+  persist_revamped_doctor_agent_tool || return
+  persist_revamped_doctor_tool lsof "brew install lsof, or apt install lsof, to list what the timed save holds open" || return
+  persist_revamped_doctor_tool fzf "brew install fzf, or apt install fzf, for the slot picker without gum" || return
+  persist_revamped_doctor_tool bash "hooks run in bash when it is installed, else in sh" || return
+  persist_revamped_doctor_save || return
+  persist_revamped_doctor_boot
+  persist_revamped_doctor_settings || return
+  persist_revamped_doctor_keys || return
+  revamped_doctor_gum || return
+  revamped_doctor_core_tools awk sed tr date ps stat find grep cut sort mktemp ln mv cat hostname id || return
+  revamped_doctor_finish || return
+  [ "${REVAMPED_DOCTOR_MISSING}" -eq 0 ] || exit 1
+}
+
+persist_revamped_try() {
+  "$@"
+  persist_revamped_try_status=$?
+}
+
+persist_revamped_save_command() {
+  persist_revamped_try persist_save "$@" || return
+  [ "${persist_revamped_try_status}" -eq 0 ] || persist_revamped_bad "the save failed. set @persist_revamped_enable_logging to 1 to see why" || return
+  persist_revamped_save_windows=$(persist_count "${PERSIST_REVAMPED_FILE}" window)
+  persist_revamped_save_panes=$(persist_count "${PERSIST_REVAMPED_FILE}" pane)
+  printf 'Saved. %s windows and %s panes are in %s.\n' "${persist_revamped_save_windows}" "${persist_revamped_save_panes}" "${PERSIST_REVAMPED_FILE}"
+}
+
+persist_revamped_restore_cli() {
+  persist_revamped_try persist_restore_command "$@" || return
+  [ "${persist_revamped_try_status}" -eq 0 ] || persist_revamped_bad "the restore failed" || return
+  [ -f "${PERSIST_REVAMPED_FILE}" ] || return 0
+  printf 'Restored. The save in %s is back.\n' "${PERSIST_REVAMPED_FILE}"
+}
+
+persist_revamped_pick_stop() {
+  printf 'persist-revamped: %s\n' "$1" >&2
+  [ -t 0 ] || return 0
+  read -r _ || :
+}
+
+persist_revamped_pick_choose() {
+  if revamped_ui_prompts; then
+    persist_revamped_pick_names=$(persist_slots) || return
+    set --
+    while IFS= read -r persist_revamped_pick_name; do
+      set -- "$@" "${persist_revamped_pick_name}"
+    done <<EOT
+${persist_revamped_pick_names}
+EOT
+    revamped_ui_choose "Pick a slot" "$@" || exit 1
+    return 0
+  fi
+  persist_slots | fzf || exit 1
+}
+
+persist_revamped_pick() {
+  persist_revamped_pick_list=$(persist_slots) || return
+  if [ -z "${persist_revamped_pick_list}" ]; then
+    persist_revamped_pick_stop "no named slot is saved yet. save one with: save NAME"
+    return 1
+  fi
+  if ! revamped_has_command fzf && ! revamped_ui_prompts; then
+    persist_revamped_pick_stop "fzf is not installed, and the picker needs it"
+    return 1
+  fi
+  persist_revamped_pick_choice=$(persist_revamped_pick_choose) || return
+  [ -n "${persist_revamped_pick_choice}" ] || return 1
+  persist_restore "${persist_revamped_pick_choice}"
+}
+
+persist_revamped_install_cli() {
+  persist_revamped_install_path=$(persist_boot_install) || persist_revamped_bad "the login agent could not be installed" || return
+  printf 'Installed. The login agent is at %s.\n' "${persist_revamped_install_path}"
+}
+
+persist_revamped_uninstall_cli() {
+  persist_revamped_uninstall_path=$(persist_boot_uninstall) || return
+  if [ -z "${persist_revamped_uninstall_path}" ]; then
+    printf 'Nothing to remove. No login agent is installed.\n'
+    return 0
+  fi
+  printf 'Removed. The login agent at %s is gone.\n' "${persist_revamped_uninstall_path}"
+}
+
+persist_revamped_apply_cli() {
+  persist_revamped_try persist_apply || return
+  [ "${persist_revamped_try_status}" -eq 0 ] || persist_revamped_bad "tmux refused a key or a hook" || return
+  case "${PERSIST_REVAMPED_BOUND}" in
+  1) printf 'Applied. 1 key is bound.\n' ;;
+  *) printf 'Applied. %s keys are bound.\n' "${PERSIST_REVAMPED_BOUND}" ;;
+  esac
+}
+
+persist_revamped_start_menu() {
+  revamped_cli_require_terminal || return
+  persist_revamped_start_menu_choice=$(revamped_cli_menu "Save now" "Restore the last save" "List the slots" "Check this machine" "Help") || exit
+  case "${persist_revamped_start_menu_choice}" in
+  "Save now") persist_revamped_save_command ;;
+  "Restore the last save") persist_revamped_restore_cli ;;
+  "List the slots") persist_slots ;;
+  "Check this machine") persist_revamped_doctor ;;
+  *) persist_revamped_help ;;
+  esac
+}
+
+persist_revamped_dispatch() {
+  case "${1:-}" in
+  doctor) persist_revamped_doctor ;;
+  version | --version | -V) persist_revamped_show_version ;;
+  help | --help | -h) persist_revamped_help ;;
+  apply) persist_revamped_apply_cli ;;
+  save) persist_revamped_save_command "${2:-}" ;;
+  restore) persist_revamped_restore_cli "${2:-}" ;;
+  merge)
+    [ -n "${2:-}" ] || revamped_cli_usage_error "no session given" || return
+    persist_merge "$2" "${3:-}"
+    ;;
+  slots) persist_slots ;;
+  pick) persist_revamped_pick ;;
+  preview) persist_preview "${2:-}" ;;
+  verify) persist_verify "${2:-}" ;;
+  boot-install) persist_revamped_install_cli ;;
+  boot-uninstall) persist_revamped_uninstall_cli ;;
+  boot-sync) persist_boot_sync ;;
+  boot) persist_boot ;;
+  "") persist_revamped_start_menu ;;
+  *) revamped_cli_usage_error "unknown command '$1'" ;;
+  esac
+}
+
+persist_revamped_known() {
+  [ "$1" != --theme ] || return 0
+  persist_revamped_known_name=$(persist_setting_name "$1") || return
+  [ -n "${persist_revamped_known_name}" ] || persist_revamped_usage "unknown option '$1'"
+}
+
+persist_revamped_option() {
+  persist_revamped_option_name=$(persist_setting_name "$1") || return
+  [ -n "${persist_revamped_option_name}" ] || persist_revamped_usage "unknown option '$1'" || return
+  persist_revamped_option_upper=$(printf '%s\n' "${persist_revamped_option_name}" | tr '[:lower:]' '[:upper:]') || return
+  export "PERSIST_REVAMPED_${persist_revamped_option_upper}=$2"
+}
+
+persist_revamped_check_scan() {
+  env | PERSIST_REVAMPED_ROWS="${PERSIST_REVAMPED_KINDS}" awk '
+    BEGIN { count = split(ENVIRON["PERSIST_REVAMPED_ROWS"], rows, "\n") }
+    { have[substr($0, 1, index($0, "=") - 1)] = substr($0, index($0, "=") + 1) }
+    END {
+      for (i = 1; i <= count; i++) {
+        at = index(rows[i], "\t")
+        name = substr(rows[i], 1, at - 1)
+        value = have["PERSIST_REVAMPED_" toupper(name)]
+        if (value == "") { continue }
+        words = split(substr(rows[i], at + 1), word, " ")
+        fits = 0
+        if (word[1] == "number") { fits = (value ~ /^[0-9]+$/) } else { for (j = 1; j <= words; j++) { if (value == word[j]) { fits = 1 } } }
+        if (fits) { continue }
+        flag = name
+        gsub(/_/, "-", flag)
+        rule = (word[1] == "number") ? "a whole number" : word[1] " or " word[2]
+        print flag "\t" rule "\t" value
+        exit
+      }
+    }
+  '
+}
+
+persist_revamped_check() {
+  persist_revamped_check_bad=$(persist_revamped_check_scan) || return
+  [ -n "${persist_revamped_check_bad}" ] || return 0
+  IFS="${PERSIST_REVAMPED_TAB}" read -r persist_revamped_check_flag persist_revamped_check_rule persist_revamped_check_value <<EOT || return
+${persist_revamped_check_bad}
+EOT
+  persist_revamped_bad "--${persist_revamped_check_flag} must be ${persist_revamped_check_rule}, got: ${persist_revamped_check_value}"
+}
+
+persist_revamped_run() {
+  persist_revamped_run_theme="$1"
+  shift
+  case "${1:-}" in
+  auto) persist_auto ;;
+  event) persist_event ;;
+  daemon) persist_revamped_daemon_command ;;
+  *)
+    persist_revamped_interface || return
+    revamped_cli_start "${persist_revamped_run_theme}" || return
+    trap persist_cleanup EXIT
+    trap 'persist_cleanup; exit 1' HUP INT TERM
+    persist_revamped_dispatch "$@"
+    ;;
+  esac
+}
+
+persist_revamped_daemon_command() {
+  persist_daemon
+  persist_revamped_daemon_ended=$?
+  [ "${persist_revamped_daemon_ended}" -ne 0 ] || exec "${persist_revamped_self}" daemon
+}
+
+persist_revamped_main() {
+  persist_revamped_theme="${PERSIST_REVAMPED_THEME:-}" persist_revamped_left=$# persist_revamped_rest=0
+  while [ "${persist_revamped_left}" -gt 0 ]; do
+    persist_revamped_arg="$1"
+    shift
+    persist_revamped_left=$((persist_revamped_left - 1))
+    case "${persist_revamped_rest}:${persist_revamped_arg}" in
+    1:*) set -- "$@" "${persist_revamped_arg}" ;;
+    0:--) persist_revamped_rest=1 ;;
+    0:-h | 0:-V | 0:--help | 0:--version) set -- "$@" "${persist_revamped_arg}" ;;
+    0:--theme=*) persist_revamped_theme="${persist_revamped_arg#--theme=}" ;;
+    0:--*=*) persist_revamped_option "${persist_revamped_arg%%=*}" "${persist_revamped_arg#*=}" || return ;;
+    0:--*)
+      persist_revamped_known "${persist_revamped_arg}" || return
+      [ "${persist_revamped_left}" -gt 0 ] || persist_revamped_usage "option '${persist_revamped_arg}' needs a value" || return
+      if [ "${persist_revamped_arg}" = --theme ]; then
+        persist_revamped_theme="$1"
+      else
+        persist_revamped_option "${persist_revamped_arg}" "$1" || return
+      fi
+      shift
+      persist_revamped_left=$((persist_revamped_left - 1))
+      ;;
+    0:-?*) persist_revamped_usage "unknown option '${persist_revamped_arg}'" || return ;;
+    *) set -- "$@" "${persist_revamped_arg}" ;;
+    esac
+  done
+  persist_revamped_check || return
+  persist_revamped_run "${persist_revamped_theme}" "$@"
+}
+
+persist_revamped_main "$@"
