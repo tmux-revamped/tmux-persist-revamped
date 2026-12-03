@@ -1,8 +1,8 @@
 $ persist-revamped doctor
 tmux               ok       <path>, 3.8
 launchctl          ok       <path>
-lsof               ok       <path>
-fzf                ok       <path>, <version>
+lsof               warn     brew install lsof, or apt install lsof, to list what the timed save holds open
+fzf                warn     brew install fzf, or apt install fzf, for the slot picker without gum
 bash               ok       <path>
 save folder        ok       <path>
 default save       warn     none yet, press the save key or run persist-revamped save

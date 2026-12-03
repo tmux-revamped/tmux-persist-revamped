@@ -65,7 +65,7 @@ steady() {
 @test "golden - doctor" {
   # Arrange
   local flow=doctor
-  harness_hide osascript notify-send
+  harness_hide osascript notify-send systemctl lsof fzf
 
   # Act
   transcript "${flow}" doctor
