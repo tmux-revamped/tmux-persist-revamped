@@ -130,6 +130,24 @@ history_count() {
   [[ -e "${save_dir_out}/history/last-4000.txt" ]]
 }
 
+@test "save - two different saves in the same second keep both entries" {
+  # Arrange
+  PERSIST_TEST_NOW=5000 tool save
+  tmux new-window -d -n later
+
+  # Act
+  PERSIST_TEST_NOW=5000 tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  [[ -f "${save_dir_out}/history/last-5000.txt" ]]
+  [[ -f "${save_dir_out}/history/last-5001.txt" ]]
+  actual="$(readlink "${save_dir_out}/last.txt")"
+  [[ "${actual}" == "history/last-5001.txt" ]]
+}
+
 @test "save - a backups value that is not a number keeps five and zero keeps one" {
   # Arrange
   option backups many
