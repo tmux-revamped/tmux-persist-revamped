@@ -35,7 +35,7 @@ wait_until_stored() {
   lib_call cache revamped_cache_get "${key}"
 
   # Assert
-  [[ "${output}" = "" ]]
+  [[ "${output}" == "" ]]
 }
 
 @test "cache.sh - set stores the value and stamps the write time" {
@@ -47,9 +47,9 @@ wait_until_stored() {
 
   # Assert
   actual="$(stored @test_rev_percent)"
-  [[ "${actual}" = "42" ]]
+  [[ "${actual}" == "42" ]]
   actual="$(stored @test_rev_percent_ts)"
-  [[ "${actual}" = "1000000" ]]
+  [[ "${actual}" == "1000000" ]]
 }
 
 @test "cache.sh - age is the sentinel for a never-written key" {
@@ -60,7 +60,7 @@ wait_until_stored() {
   lib_call cache revamped_cache_age "${key}"
 
   # Assert
-  [[ "${output}" = "999999999" ]]
+  [[ "${output}" == "999999999" ]]
 }
 
 @test "cache.sh - age reflects elapsed time" {
@@ -72,7 +72,7 @@ wait_until_stored() {
   REVAMPED_TEST_NOW="${now}" lib_call cache revamped_cache_age percent
 
   # Assert
-  [[ "${output}" = "10" ]]
+  [[ "${output}" == "10" ]]
 }
 
 @test "cache.sh - age is the sentinel for a non-numeric timestamp" {
@@ -83,7 +83,7 @@ wait_until_stored() {
   lib_call cache revamped_cache_age percent
 
   # Assert
-  [[ "${output}" = "999999999" ]]
+  [[ "${output}" == "999999999" ]]
 }
 
 @test "cache.sh - fresh within the max age" {
@@ -197,9 +197,9 @@ wait_until_stored() {
 
   # Assert
   actual="$(stored @test_rev_percent)"
-  [[ "${actual}" = "fresh" ]]
+  [[ "${actual}" == "fresh" ]]
   actual="$(stored @test_rev_percent_lock)"
-  [[ "${actual}" = "0" ]]
+  [[ "${actual}" == "0" ]]
 }
 
 @test "cache.sh - refresh does nothing while fresh" {
@@ -212,7 +212,7 @@ wait_until_stored() {
 
   # Assert
   actual="$(stored @test_rev_percent)"
-  [[ "${actual}" = "old" ]]
+  [[ "${actual}" == "old" ]]
 }
 
 @test "cache.sh - render refreshes a stale value and prints the new one" {
@@ -225,7 +225,7 @@ wait_until_stored() {
   REVAMPED_TEST_NOW="${now}" lib_run cache 'worker() { revamped_cache_set percent 20; }; revamped_cache_render percent 5 worker'
 
   # Assert
-  [[ "${output}" = "20" ]]
+  [[ "${output}" == "20" ]]
 }
 
 @test "cache.sh - render prints a fresh value without running the worker" {
@@ -237,7 +237,7 @@ wait_until_stored() {
   lib_run cache 'worker() { revamped_cache_set percent 20; }; revamped_cache_render percent 5 worker'
 
   # Assert
-  [[ "${output}" = "10" ]]
+  [[ "${output}" == "10" ]]
 }
 
 @test "cache.sh - a background refresh runs the worker and then clears its lock" {
@@ -250,9 +250,9 @@ wait_until_stored() {
   # Assert
   wait_until_stored @test_rev_percent_lock 0
   actual="$(stored @test_rev_done)"
-  [[ "${actual}" = "yes" ]]
+  [[ "${actual}" == "yes" ]]
   actual="$(stored @test_rev_percent_lock)"
-  [[ "${actual}" = "0" ]]
+  [[ "${actual}" == "0" ]]
 }
 
 @test "cache.sh - set_if_stale keeps a fresh value" {
@@ -265,7 +265,7 @@ wait_until_stored() {
 
   # Assert
   actual="$(stored @test_rev_percent)"
-  [[ "${actual}" = "keep" ]]
+  [[ "${actual}" == "keep" ]]
 }
 
 @test "cache.sh - set_if_stale recomputes a stale value" {
@@ -279,7 +279,7 @@ wait_until_stored() {
 
   # Assert
   actual="$(stored @test_rev_percent)"
-  [[ "${actual}" = "new" ]]
+  [[ "${actual}" == "new" ]]
 }
 
 @test "cache.sh - set_if_stale forwards the arguments to the producer" {
@@ -291,5 +291,5 @@ wait_until_stored() {
 
   # Assert
   actual="$(stored @test_rev_percent)"
-  [[ "${actual}" = "a-b" ]]
+  [[ "${actual}" == "a-b" ]]
 }

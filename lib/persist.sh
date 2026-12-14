@@ -255,7 +255,8 @@ persist_count() {
 
 persist_header_field() {
   [ -f "$1" ] || return 0
-  persist_header_field_line=$(grep "^header${PERSIST_REVAMPED_TAB}" "$1" | sed -n '1p') || persist_header_field_line=""
+  persist_header_field_rows=$(grep "^header${PERSIST_REVAMPED_TAB}" "$1") || persist_header_field_rows=""
+  persist_header_field_line=$(printf '%s\n' "${persist_header_field_rows}" | sed -n '1p') || persist_header_field_line=""
   [ -n "${persist_header_field_line}" ] || return 0
   printf '%s\n' "${persist_header_field_line}" | cut -d "${PERSIST_REVAMPED_TAB}" -f "$2"
 }
@@ -339,6 +340,13 @@ persist_rotate_names() {
   done
 }
 
+persist_rotate_trim() {
+  awk -v keep="$1" '
+    { names[NR] = $0 }
+    END { for (i = 1; i <= NR - keep; i++) { print names[i] } }
+  '
+}
+
 persist_rotate() {
   persist_opt backups
   persist_rotate_keep="${PERSIST_REVAMPED_OUT}"
@@ -346,12 +354,14 @@ persist_rotate() {
   [ "${persist_rotate_keep}" -ge 1 ] || persist_rotate_keep=1
   persist_rotate_base="${1##*/}"
   persist_rotate_base="${persist_rotate_base%.txt}"
-  persist_rotate_names "${1%/*}/history" "${persist_rotate_base}" | sort | awk -v keep="${persist_rotate_keep}" '
-    { names[NR] = $0 }
-    END { for (i = 1; i <= NR - keep; i++) { print names[i] } }
-  ' | while IFS= read -r persist_rotate_victim; do
-    rm -f "${1%/*}/history/${persist_rotate_victim}"
-  done
+  persist_rotate_list=$(persist_rotate_names "${1%/*}/history" "${persist_rotate_base}") || persist_rotate_list=""
+  persist_rotate_sorted=$(printf '%s' "${persist_rotate_list}" | sort) || persist_rotate_sorted=""
+  persist_rotate_victims=$(printf '%s' "${persist_rotate_sorted}" | persist_rotate_trim "${persist_rotate_keep}") || persist_rotate_victims=""
+  while IFS= read -r persist_rotate_victim; do
+    [ -z "${persist_rotate_victim}" ] || rm -f "${1%/*}/history/${persist_rotate_victim}"
+  done <<EOT
+${persist_rotate_victims}
+EOT
 }
 
 persist_save_failed() {

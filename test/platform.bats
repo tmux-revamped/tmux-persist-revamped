@@ -16,7 +16,7 @@ setup() {
   REVAMPED_TEST_UNAME_S="${uname_s}" lib_call platform revamped_platform_os
 
   # Assert
-  [[ "${output}" = "Linux" ]]
+  [[ "${output}" == "Linux" ]]
 }
 
 @test "platform.sh - arch reports what uname -m says" {
@@ -27,7 +27,7 @@ setup() {
   REVAMPED_TEST_UNAME_M="${uname_m}" lib_call platform revamped_platform_arch
 
   # Assert
-  [[ "${output}" = "aarch64" ]]
+  [[ "${output}" == "aarch64" ]]
 }
 
 @test "platform.sh - os reports unknown when uname fails" {
@@ -38,7 +38,7 @@ setup() {
   REVAMPED_TEST_UNAME_FAIL="${uname_fail}" lib_call platform revamped_platform_os
 
   # Assert
-  [[ "${output}" = "unknown" ]]
+  [[ "${output}" == "unknown" ]]
 }
 
 @test "platform.sh - macOS is Darwin and nothing else" {

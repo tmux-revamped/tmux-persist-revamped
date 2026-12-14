@@ -44,7 +44,7 @@ setup() {
 
   # Assert
   actual="$(cat "${REVAMPED_LOG_FILE}")"
-  [[ "${actual}" = "[2026-01-15 14:30:00] [startup] hello world" ]]
+  [[ "${actual}" == "[2026-01-15 14:30:00] [startup] hello world" ]]
 }
 
 @test "log.sh - the component keeps only letters, digits, dashes and underscores" {
@@ -56,7 +56,7 @@ setup() {
 
   # Assert
   actual="$(cat "${REVAMPED_LOG_FILE}")"
-  [[ "${actual}" = "[2026-01-15 14:30:00] [badrm] msg" ]]
+  [[ "${actual}" == "[2026-01-15 14:30:00] [badrm] msg" ]]
 }
 
 @test "log.sh - a log past its size keeps only its newest lines" {
@@ -112,7 +112,7 @@ setup() {
   lib_run log "printf \"%s\\n\" \"\${REVAMPED_LOG_OPTION}\""
 
   # Assert
-  [[ "${output}" = "@test_rev_enable_logging" ]]
+  [[ "${output}" == "@test_rev_enable_logging" ]]
 }
 
 @test "log.sh - an unreadable size leaves the log whole" {

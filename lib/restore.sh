@@ -60,11 +60,13 @@ persist_make() {
 }
 
 persist_window_taken() {
-  tmux list-windows -t "=$1" -F '#{window_index}' 2>/dev/null | grep -qx -- "$2"
+  persist_window_taken_list=$(tmux list-windows -t "=$1" -F '#{window_index}' 2>/dev/null) || persist_window_taken_list=""
+  printf '%s' "${persist_window_taken_list}" | grep -qx -- "$2"
 }
 
 persist_window_alive() {
-  tmux list-windows -a -F '#{window_id}' 2>/dev/null | grep -qxF -- "$1"
+  persist_window_alive_list=$(tmux list-windows -a -F '#{window_id}' 2>/dev/null) || persist_window_alive_list=""
+  printf '%s' "${persist_window_alive_list}" | grep -qxF -- "$1"
 }
 
 persist_restore_session() {

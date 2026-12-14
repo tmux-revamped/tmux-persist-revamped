@@ -323,7 +323,9 @@ persist_ai_id() {
   [ "$1" = claude ] && [ -n "${2:-}" ] || return 0
   persist_ai_id_file="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/sessions/$2.json"
   [ -f "${persist_ai_id_file}" ] || return 0
-  LC_ALL=C sed -n 's/.*"sessionId"[[:space:]]*:[[:space:]]*"\([0-9A-Za-z-][0-9A-Za-z-]*\)".*/\1/p' "${persist_ai_id_file}" | sed -n '1p'
+  persist_ai_id_rows=$(LC_ALL=C sed -n 's/.*"sessionId"[[:space:]]*:[[:space:]]*"\([0-9A-Za-z-][0-9A-Za-z-]*\)".*/\1/p' "${persist_ai_id_file}") || persist_ai_id_rows=""
+  [ -n "${persist_ai_id_rows}" ] || return 0
+  printf '%s\n' "${persist_ai_id_rows}" | sed -n '1p'
 }
 
 persist_ai_resume() {

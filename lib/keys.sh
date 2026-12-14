@@ -7,7 +7,8 @@ PERSIST_REVAMPED_KEYS_LOADED=1
 . "${REVAMPED_LIB:?}/agent.sh"
 
 persist_carried() {
-  env | PERSIST_REVAMPED_WANTED="${PERSIST_REVAMPED_CARRIED}" awk '
+  persist_carried_env=$(env) || persist_carried_env=""
+  printf '%s\n' "${persist_carried_env}" | PERSIST_REVAMPED_WANTED="${PERSIST_REVAMPED_CARRIED}" awk '
     BEGIN {
       count = split(ENVIRON["PERSIST_REVAMPED_WANTED"], name, " ")
       for (i = 1; i <= count; i++) { wanted["PERSIST_REVAMPED_" toupper(name[i])] = i }
@@ -49,7 +50,8 @@ EOT
 }
 
 persist_held() {
-  tmux list-keys -T prefix 2>/dev/null | awk '
+  persist_held_keys=$(tmux list-keys -T prefix 2>/dev/null) || persist_held_keys=""
+  printf '%s' "${persist_held_keys}" | awk '
     {
       at = 2
       if ($at == "-r") { at++ }
@@ -97,7 +99,8 @@ persist_bind_keys() {
 }
 
 persist_hook_indices() {
-  tmux show-hooks -g "$1" 2>/dev/null | while IFS= read -r persist_hook_indices_line; do
+  persist_hook_indices_hooks=$(tmux show-hooks -g "$1" 2>/dev/null) || persist_hook_indices_hooks=""
+  while IFS= read -r persist_hook_indices_line; do
     case "${persist_hook_indices_line}" in
     *"/bin/persist-revamped"*" event"*)
       persist_hook_indices_index="${persist_hook_indices_line%%]*}"
@@ -105,7 +108,9 @@ persist_hook_indices() {
       ;;
     *) ;;
     esac
-  done
+  done <<EOT
+${persist_hook_indices_hooks}
+EOT
 }
 
 persist_hook_set() {
