@@ -11,6 +11,7 @@ Guidance for anyone, human or agent, changing tmux-persist-revamped. What it is 
 | [`persist-revamped.tmux`](persist-revamped.tmux) | The entry point TPM runs: it runs `bin/persist-revamped apply` |
 | [`bin/persist-revamped`](bin/persist-revamped) | The command: `apply`, `save`, `restore`, `merge`, `slots`, `pick`, `history`, `rewind`, `closed`, `reopen`, `preview`, `verify`, `auto`, `event`, `daemon`, `boot`, `boot-install`, `boot-uninstall`, `boot-sync`, `doctor`, `version`, `help` and the menu. `auto`, `event` and `daemon` load no interface module |
 | [`lib/persist.sh`](lib/persist.sh) | Reading the settings, the save folder and slot paths, the dump of the server, the save with its lock, history and rotation, the timed and event saves, the daemon's tick, and `slots`, `preview` and `verify` |
+| [`lib/guard.sh`](lib/guard.sh) | The name guard: which saved sessions a save carries over, and the records it carries |
 | [`lib/restore.sh`](lib/restore.sh) | Restore and merge, the restore on start, and the placeholder windows of a fresh server |
 | [`lib/history.sh`](lib/history.sh) | `history` and `rewind`: listing the history and restoring one save from it |
 | [`lib/reopen.sh`](lib/reopen.sh) | `closed` and `reopen`: the closed windows and panes found in the history, and putting one back |
@@ -28,7 +29,7 @@ Guidance for anyone, human or agent, changing tmux-persist-revamped. What it is 
 ## Names
 
 - Settings are the tmux options `@persist_revamped_<setting>` listed in `PERSIST_REVAMPED_SETTINGS`, the long options with dashes, such as `--scope-socket`, and the environment variables `PERSIST_REVAMPED_<SETTING>`.
-- The state options the plugin writes are `@persist_revamped_last_ts`, `@persist_revamped_boot_ts`, `@persist_revamped_booted`, `@persist_revamped_event_ts`, `@persist_revamped_loss_ts`, `@persist_revamped_loss_sum` and `@persist_revamped_save_ticker_pid`. None of them is a setting.
+- The state options the plugin writes are `@persist_revamped_last_ts`, `@persist_revamped_boot_ts`, `@persist_revamped_booted`, `@persist_revamped_event_ts`, `@persist_revamped_loss_ts`, `@persist_revamped_loss_sum`, `@persist_revamped_carry` and `@persist_revamped_save_ticker_pid`. None of them is a setting.
 - It has no status placeholders.
 - Public functions carry `persist_`, and the command's own start with `persist_revamped_`, because the command is sourced after the library.
 - Per-run values are `PERSIST_REVAMPED_V_<name>` and `PERSIST_REVAMPED_R_<name>`, so no internal variable shares the name of a setting's environment variable.
@@ -50,11 +51,13 @@ Guidance for anyone, human or agent, changing tmux-persist-revamped. What it is 
 - A save never replaces a save that holds windows with one that holds none, because a server holds no session while it starts and while it closes its last one.
 - A save identical to the previous one is dropped. Rotation walks the history newest first and keeps the newest `@persist_revamped_backups` files, then the newest file of each clock hour younger than a day and of each day younger than a week, by the time in the file name, and deletes the rest. `rewind ID SESSION NAME` rewrites the session field of a copy before the restore, and refuses a name that is open.
 - A timed or event save that only removes window or pane records, keyed by session, window index and pane index, is held until the same loss has lasted `@persist_revamped_loss_grace` seconds; a loss of another shape starts the wait again. A save that adds anything is written at once, and the `save` command always writes. The pending loss is a checksum of its keys in `@persist_revamped_loss_sum`, first seen at `@persist_revamped_loss_ts`.
+- A timed or event save carries a saved session's window and pane records over in place of a live session of the same name that holds fewer windows, when that session was created after the previous save or is already listed in `@persist_revamped_carry` with the same creation time. The carry ends once the live session holds as many windows as the carried records, and the `save` command writes the live session and empties `@persist_revamped_carry`.
+- Restore on start kills a session it found as a placeholder when its name is all digits, no saved window belongs to it, and it still holds the same single window and pane running the same command; it switches every client of that session to the first restored session first.
 - Saves are serialized by a lock file created under `set -C`, holding the process ID. A lock older than two minutes is taken over.
 - The save file is one tab-separated record per line, with `\\`, `\t` and `\n` escapes: `window`, `pane` and a final `header` with the schema version, the home folder and the time. The schema version is `1`. A file the bash version wrote restores, and a file this version writes restores in the bash version.
 - A restore puts every window back at its saved index, or a free one when it is taken, and creates every pane in its saved directory, so no `cd` is typed into a pane.
 - Only the default socket saves at the top of the save directory; a server started with `-L name` saves under `servers/name/`.
-- A restore starts a program only when it is on `@persist_revamped_processes`, an AI tool with resume on, vim with a session file, or a built-in viewer whose saved line holds no option that runs a command or writes a file; any other program's line is typed at the prompt with `send-keys -l` and no Enter, so nothing the person did not choose runs.
+- A restore starts a program only when it is on `@persist_revamped_processes`, an AI tool with resume on, vim with a session file, a built-in viewer whose saved line holds no option that runs a command or writes a file, or `ssh` or `mosh` whose line names one host with no remote command and no option that runs a command or writes a file; any other program's line is typed at the prompt with `send-keys -l` and no Enter, so nothing the person did not choose runs.
 - `closed` compares each pair of consecutive history files, and the newest file with the live server. A window is closed when its name leaves its session while the session's window count drops, so a rename or a renumbering is not a close; a pane is closed when its window has fewer panes and fewer panes in that folder. An item already back in the live server is left off, and the list runs newest first, so a second `reopen 1` finds the item closed before.
 - The halt file stops restore on start until it is deleted.
 - A slot name is letters, digits, dots, dashes and underscores, and starts with a letter or a digit.
@@ -70,7 +73,7 @@ Guidance for anyone, human or agent, changing tmux-persist-revamped. What it is 
 As of 2026-11-29:
 
 - The screens are written and not recorded: `screens/*.png` and `screens/hero.gif` do not exist until `make screens` runs, so the README gallery shows nothing yet.
-- No tape shows `closed`, `reopen`, the watch, the loss grace or a typed replay yet.
+- No tape shows `closed`, `reopen`, the watch, the loss grace, the name guard, the boot drop or a typed replay yet.
 - The daemon's restart at the ticker's tick cap has no test, because the entry point clears `REVAMPED_TICKER_MAX_TICKS`.
 - `slots`, `preview` and `verify` print the text of the bash version and have no `--json` form.
 - With a `default-command` that replaces the shell with another program, a pane reads as a shell for the instant before that happens, and a restore that looks then types the saved program into it.

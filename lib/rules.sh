@@ -5,6 +5,8 @@ PERSIST_REVAMPED_RULES_LOADED=1
 
 # shellcheck source=SCRIPTDIR/../lib/state.sh
 . "${REVAMPED_LIB:?}/state.sh"
+# shellcheck source=SCRIPTDIR/../lib/login.sh
+. "${REVAMPED_LIB}/login.sh"
 
 persist_escape() {
   printf '%s' "$1" | LC_ALL=C awk '
@@ -272,7 +274,10 @@ persist_short_safe() {
 }
 
 persist_args_safe() {
-  persist_viewer_flags "$1" || return 1
+  if ! persist_viewer_flags "$1"; then
+    persist_login_safe "$1" "$2"
+    return
+  fi
   persist_args_safe_flags="${PERSIST_REVAMPED_OUT}"
   persist_replay_safe "$2" || return 0
   persist_args_safe_rest="${2#* }"

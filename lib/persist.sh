@@ -17,6 +17,8 @@ PERSIST_REVAMPED_PERSIST_LOADED=1
 . "${REVAMPED_LIB}/log.sh"
 # shellcheck source=SCRIPTDIR/../lib/ticker.sh
 . "${REVAMPED_LIB}/ticker.sh"
+# shellcheck source=SCRIPTDIR/../lib/guard.sh
+. "${REVAMPED_LIB}/guard.sh"
 
 persist_default() {
   PERSIST_REVAMPED_OUT=$(printf '%s\n' "${PERSIST_REVAMPED_SETTINGS}" | awk -F '\t' -v name="$1" '$1 == name { print $2; exit }')
@@ -439,6 +441,7 @@ persist_drop_paint() {
 persist_write() {
   PERSIST_REVAMPED_TMP_SAVE=$(mktemp "${1%/*}/.save.XXXXXX" 2>/dev/null) || persist_save_failed "mktemp in ${1%/*} failed" || return
   persist_dump >"${PERSIST_REVAMPED_TMP_SAVE}" 2>/dev/null || persist_save_failed "dump failed" || return
+  persist_name_guard "$1" "${PERSIST_REVAMPED_TMP_SAVE}" || persist_save_failed "name guard failed" || return
   persist_replacement_allowed "${PERSIST_REVAMPED_TMP_SAVE}" "$1" || persist_save_failed "refused an empty dump over $1" || return
   if persist_hold_loss "$1" "${PERSIST_REVAMPED_TMP_SAVE}"; then
     PERSIST_REVAMPED_HELD=1

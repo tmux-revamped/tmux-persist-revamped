@@ -32,10 +32,10 @@ persist_keep() {
 }
 
 persist_boot_placeholders() {
-  persist_boot_placeholders_list=$(tmux list-panes -a -F "#{session_windows}${PERSIST_REVAMPED_US}#{window_panes}${PERSIST_REVAMPED_US}#{session_name}:#{window_index}${PERSIST_REVAMPED_US}#{window_id}${PERSIST_REVAMPED_US}#{pane_start_command}" 2>/dev/null) || persist_boot_placeholders_list=""
-  while IFS="${PERSIST_REVAMPED_US}" read -r persist_boot_placeholders_sw persist_boot_placeholders_wp persist_boot_placeholders_target persist_boot_placeholders_id persist_boot_placeholders_start; do
+  persist_boot_placeholders_list=$(tmux list-panes -a -F "#{session_windows}${PERSIST_REVAMPED_US}#{window_panes}${PERSIST_REVAMPED_US}#{session_name}:#{window_index}${PERSIST_REVAMPED_US}#{window_id}${PERSIST_REVAMPED_US}#{pane_start_command}${PERSIST_REVAMPED_US}#{pane_current_command}" 2>/dev/null) || persist_boot_placeholders_list=""
+  while IFS="${PERSIST_REVAMPED_US}" read -r persist_boot_placeholders_sw persist_boot_placeholders_wp persist_boot_placeholders_target persist_boot_placeholders_id persist_boot_placeholders_start persist_boot_placeholders_cmd; do
     [ "${persist_boot_placeholders_sw}" = 1 ] && [ "${persist_boot_placeholders_wp}" = 1 ] && [ -z "${persist_boot_placeholders_start}" ] || continue
-    printf '%s\t%s\n' "${persist_boot_placeholders_target}" "${persist_boot_placeholders_id}"
+    printf '%s\t%s\t%s\n' "${persist_boot_placeholders_target}" "${persist_boot_placeholders_id}" "${persist_boot_placeholders_cmd}"
   done <<EOT
 ${persist_boot_placeholders_list}
 EOT
@@ -123,13 +123,43 @@ persist_restore_windows() {
 }
 
 persist_drop_placeholders() {
-  while IFS="${PERSIST_REVAMPED_TAB}" read -r persist_drop_placeholders_target persist_drop_placeholders_id; do
+  while IFS="${PERSIST_REVAMPED_TAB}" read -r persist_drop_placeholders_target persist_drop_placeholders_id _; do
     [ -n "${persist_drop_placeholders_id}" ] || continue
     persist_line_in "$1" "${persist_drop_placeholders_target%:*}" || continue
     persist_window_alive "${persist_drop_placeholders_id}" || continue
     tmux kill-window -t "${persist_drop_placeholders_id}" || :
   done <<EOT
 ${PERSIST_REVAMPED_R_HOLD}
+EOT
+  persist_drop_boot_sessions "$1"
+}
+
+persist_drop_boot_sessions() {
+  [ -n "$1" ] || return 0
+  persist_drop_boot_sessions_to="${1%%"${PERSIST_REVAMPED_NL}"*}"
+  while IFS="${PERSIST_REVAMPED_TAB}" read -r persist_drop_boot_sessions_target persist_drop_boot_sessions_id persist_drop_boot_sessions_cmd; do
+    persist_drop_boot_sessions_name="${persist_drop_boot_sessions_target%:*}"
+    persist_is_number "${persist_drop_boot_sessions_name}" || continue
+    ! persist_line_in "$1" "${persist_drop_boot_sessions_name}" || continue
+    persist_boot_pristine "${persist_drop_boot_sessions_name}" "${persist_drop_boot_sessions_id}" "${persist_drop_boot_sessions_cmd}" || continue
+    persist_boot_switch "${persist_drop_boot_sessions_name}" "${persist_drop_boot_sessions_to}"
+    tmux kill-session -t "=${persist_drop_boot_sessions_name}" || :
+  done <<EOT
+${PERSIST_REVAMPED_R_HOLD}
+EOT
+}
+
+persist_boot_pristine() {
+  persist_boot_pristine_list=$(tmux list-panes -s -t "=$1" -F "#{session_windows}${PERSIST_REVAMPED_US}#{window_panes}${PERSIST_REVAMPED_US}#{window_id}${PERSIST_REVAMPED_US}#{pane_current_command}" 2>/dev/null) || return 1
+  [ "${persist_boot_pristine_list}" = "1${PERSIST_REVAMPED_US}1${PERSIST_REVAMPED_US}$2${PERSIST_REVAMPED_US}$3" ]
+}
+
+persist_boot_switch() {
+  persist_boot_switch_clients=$(tmux list-clients -t "=$1" -F '#{client_name}' 2>/dev/null) || persist_boot_switch_clients=""
+  while IFS= read -r persist_boot_switch_client; do
+    [ -z "${persist_boot_switch_client}" ] || tmux switch-client -c "${persist_boot_switch_client}" -t "=$2" || :
+  done <<EOT
+${persist_boot_switch_clients}
 EOT
 }
 

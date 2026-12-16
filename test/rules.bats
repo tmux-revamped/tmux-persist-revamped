@@ -249,7 +249,29 @@ setup() {
   lib_run rules "${script}"
 
   # Assert
-  [[ "${output}" == "run run run run run run type type type type type run run type type type run run type type type type run run type type run " ]]
+  [[ "${output}" == "run run run run run run type type type type type run run type type type run run type type type type run run run type run " ]]
+}
+
+@test "rules - ssh and mosh start again only when the line logs in to one host" {
+  # Arrange
+  local line
+  local -a lines=(
+    "ssh build-host" "ssh -p 2222 deploy@build-host" "ssh -p2222 build-host" "ssh -tA build-host" "ssh -L 8080:localhost:80 build-host"
+    "ssh build-host uptime" "ssh -o ProxyCommand=x build-host" "ssh -F cfg build-host" "ssh -p" "ssh" "ssh -- build-host"
+    "mosh build-host" "mosh --predict=always build-host" "mosh -p 60001 build-host" "mosh build-host -- htop" "mosh --ssh=x build-host" "watch date"
+  )
+
+  local script="while IFS= read -r line; do if persist_args_safe \"\${line%% *}\" \"\${line}\"; then printf 'run '; else printf 'type '; fi; done <<EOF"
+  for line in "${lines[@]}"; do
+    script+=$'\n'"${line}"
+  done
+  script+=$'\nEOF'
+
+  # Act
+  lib_run rules "${script}"
+
+  # Assert
+  [[ "${output}" == "run run run run run type type type type type type run run run type type type " ]]
 }
 
 @test "rules - an option reads the environment first, then tmux, then the default, and nothing means the default" {

@@ -314,16 +314,32 @@ T=$'\t'
 
 @test "restore - a program that is neither a viewer nor listed is typed at the prompt and not run" {
   # Arrange
-  persist_stand_in ssh 'echo "ssh stand-in: $*"'
-  synth_save "window${T}test${T}7${T}w${T}1${T}${T}0" "window${T}test${T}8${T}x${T}1${T}${T}0" "pane${T}test${T}7${T}0${T}1${T}${WORK}${T}ssh${T}${T}ssh build-host" "pane${T}test${T}8${T}0${T}1${T}${WORK}${T}ssh${T}${T}"
+  persist_stand_in rsync 'echo "rsync stand-in: $*"'
+  synth_save "window${T}test${T}7${T}w${T}1${T}${T}0" "window${T}test${T}8${T}x${T}1${T}${T}0" "pane${T}test${T}7${T}0${T}1${T}${WORK}${T}rsync${T}${T}rsync -a src dst" "pane${T}test${T}8${T}0${T}1${T}${WORK}${T}rsync${T}${T}"
 
   # Act
   tool restore
 
   # Assert
-  wait_for pane_shows test:7 '$ ssh build-host'
-  wait_for pane_shows test:8 '$ ssh'
+  wait_for pane_shows test:7 '$ rsync -a src dst'
+  wait_for pane_shows test:8 '$ rsync'
   run tmux capture-pane -p -t test:7
+  [[ "${output}" != *"rsync stand-in"* ]]
+}
+
+@test "restore - ssh that only logs in starts again, and ssh with a remote command or no host is typed" {
+  # Arrange
+  persist_stand_in ssh 'echo "ssh stand-in: $*"'
+  synth_save "window${T}test${T}7${T}w${T}1${T}${T}0" "window${T}test${T}8${T}x${T}1${T}${T}0" "window${T}test${T}9${T}y${T}1${T}${T}0" "pane${T}test${T}7${T}0${T}1${T}${WORK}${T}ssh${T}${T}ssh -p 2222 build-host" "pane${T}test${T}8${T}0${T}1${T}${WORK}${T}ssh${T}${T}ssh build-host uptime" "pane${T}test${T}9${T}0${T}1${T}${WORK}${T}ssh${T}${T}"
+
+  # Act
+  tool restore
+
+  # Assert
+  wait_for pane_shows test:7 "ssh stand-in: -p 2222 build-host"
+  wait_for pane_shows test:8 '$ ssh build-host uptime'
+  wait_for pane_shows test:9 '$ ssh'
+  run tmux capture-pane -p -t test:8
   [[ "${output}" != *"ssh stand-in"* ]]
 }
 
@@ -460,6 +476,42 @@ T=$'\t'
   actual="$(tmux list-windows -t test -F '#{window_index}:#{window_name}')"
   [[ "${actual}" == "3:saved" ]]
   tmux has-session -t spare
+}
+
+@test "restore - boot drops the numbered session tmux opened and moves its client to the restored session" {
+  # Arrange
+  plain_server
+  tmux new-session -d -s 0
+  attach_client 0
+  synth_save "window${T}work${T}1${T}saved${T}1${T}${T}0" "pane${T}work${T}1${T}0${T}1${T}${WORK}${T}sh${T}${T}"
+  option restore_on_start on
+
+  # Act
+  tool boot
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  run ! tmux has-session -t =0
+  actual="$(tmux list-clients -F '#{client_session}')"
+  [[ "${actual}" == work ]]
+  tmux has-session -t =test
+}
+
+@test "restore - boot keeps a numbered session that gained a window before the restore ended" {
+  # Arrange
+  plain_server
+  tmux new-session -d -s 0
+  option pre_restore_hook "'${TMUX_TEST_BIN}' -S '${TMUX_SOCKET}' new-window -d -t =0:"
+  synth_save "window${T}work${T}1${T}saved${T}1${T}${T}0" "pane${T}work${T}1${T}0${T}1${T}${WORK}${T}sh${T}${T}"
+  option restore_on_start on
+
+  # Act
+  tool boot
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(tmux display-message -p -t =0: '#{session_windows}')"
+  [[ "${actual}" == 2 ]]
 }
 
 @test "restore - a line that holds a newline replays as the bare program" {

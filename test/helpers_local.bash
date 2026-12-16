@@ -193,7 +193,7 @@ attached() {
 attach_client() {
   tmux set-environment -g PATH "${PATH}"
   command tmux -S "${TMUX_SOCKET}-host" -f /dev/null new-session -d -s host -x 120 -y 40 \
-    "env -u TMUX TERM=xterm-256color tmux -u -S '${TMUX_SOCKET}' attach-session -t alpha"
+    "env -u TMUX TERM=xterm-256color tmux -u -S '${TMUX_SOCKET}' attach-session -t ${1:-alpha}"
   wait_for attached
 }
 

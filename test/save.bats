@@ -31,6 +31,27 @@ history_count() {
   printf '%s' "${#files[@]}"
 }
 
+older_save() {
+  local dir index
+  dir=$(save_dir)
+  mkdir -p "${dir}"
+  : >"${dir}/last.txt"
+  for index in 0 1 2; do
+    printf 'window\ttest\t%s\told%s\t0\t\t0\n' "${index}" "${index}" >>"${dir}/last.txt"
+  done
+  for index in 0 1 2; do
+    printf 'pane\ttest\t%s\t0\t1\t%s\tsh\t\t\n' "${index}" "${WORK:?}" >>"${dir}/last.txt"
+  done
+  printf 'header\t1\t%s\t1000\n' "${HOME}" >>"${dir}/last.txt"
+  touch -t "$1" "${dir}/last.txt"
+}
+
+window_records() {
+  local dir
+  dir=$(save_dir)
+  awk -F '\t' '$1 == "window" { print $2 ":" $3 ":" $4 }' "${dir}/last.txt"
+}
+
 @test "save - a save followed by a restore into a fresh server brings back sessions, windows, panes, layouts, paths and the active pane" {
   # Arrange
   build_layout
@@ -832,4 +853,79 @@ exec '${real_ps}' \"\$@\""
 
   # Assert
   [[ "${output}" =~ default\ save\ +ok\ +${save_dir_out}/last.txt ]]
+}
+
+@test "save - a session that took a saved session's name and is smaller keeps the saved records on a timed save" {
+  # Arrange
+  older_save 200001010000
+  option interval 1
+
+  # Act
+  PERSIST_TEST_NOW=100000 tool auto
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(window_records)"
+  [[ "${actual}" == "test:0:old0"$'\n'"test:1:old1"$'\n'"test:2:old2" ]]
+  actual="$(held carry)"
+  [[ "${actual%%$'\t'*}" =~ ^[0-9]+$ ]]
+  [[ "${actual#*$'\t'}" == test ]]
+}
+
+@test "save - the save command writes the smaller session as it is and ends the carry" {
+  # Arrange
+  older_save 200001010000
+  option interval 1
+  PERSIST_TEST_NOW=100000 tool auto
+  tmux rename-window -t test:0 now
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(window_records)"
+  [[ "${actual}" == "test:0:now" ]]
+  actual="$(held carry)"
+  [[ -z "${actual}" ]]
+}
+
+@test "save - a carried session stays carried until it holds as many windows as its saved records" {
+  # Arrange
+  older_save 200001010000
+  option interval 1
+  PERSIST_TEST_NOW=100000 tool auto
+  PERSIST_TEST_NOW=200000 tool auto
+  local carried
+  carried="$(window_records)"
+  tmux new-window -d -t test:1 -n one
+  tmux new-window -d -t test:2 -n two
+  tmux rename-window -t test:0 zero
+
+  # Act
+  PERSIST_TEST_NOW=300000 tool auto
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  [[ "${carried}" == "test:0:old0"$'\n'"test:1:old1"$'\n'"test:2:old2" ]]
+  actual="$(window_records)"
+  [[ "${actual}" == "test:0:zero"$'\n'"test:1:one"$'\n'"test:2:two" ]]
+  actual="$(held carry)"
+  [[ -z "${actual}" ]]
+}
+
+@test "save - a session that only lost windows since the last save is saved as it is" {
+  # Arrange
+  older_save 209901010000
+  option interval 1
+  option loss_grace 0
+  tmux rename-window -t test:0 now
+
+  # Act
+  PERSIST_TEST_NOW=100000 tool auto
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(window_records)"
+  [[ "${actual}" == "test:0:now" ]]
 }

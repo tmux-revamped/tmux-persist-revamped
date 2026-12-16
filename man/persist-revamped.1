@@ -141,6 +141,8 @@ While the file exists, no restore runs at start.
 .BI \-\-processes " list"
 Programs to start again with their saved line after a restore, beside the
 built-in viewers: vi vim nvim view gvim mvim emacs nano hx less more man tail top htop btop tig lazygit irssi weechat mutt claude codex.
+ssh and mosh start again when their line logs in to one host with no
+remote command and no option that runs a command or writes a file.
 A viewer whose line holds an option that runs a command or writes a file,
 and any other program, has its line typed at the prompt without Enter.
 .TP
