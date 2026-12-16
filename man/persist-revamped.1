@@ -54,6 +54,19 @@ restore only that session, under
 .I name
 when given. A name that is already open stops the rewind.
 .TP
+.BI import " \fR[\fIfile\fR]"
+Turn a tmux-resurrect save into the slot
+.BR resurrect ,
+which
+.B restore resurrect
+brings back. The default file is
+.I last
+in tmux-resurrect's own folder,
+.I ~/.tmux/resurrect
+when it exists, else
+.IR $XDG_DATA_HOME/tmux/resurrect .
+The current save is left alone.
+.TP
 .B closed
 List the windows and panes closed in this server, newest first, from the
 history: the item number, window or pane, how long ago, the session and window,
@@ -157,6 +170,15 @@ Save what each pane shows. Default off.
 .TP
 .BI \-\-capture\-args " on|off"
 Save the full command line of a program. Default off.
+.TP
+.BI \-\-scrollback " lines"
+Lines of history above the screen that a pane capture keeps. Default 0.
+.TP
+.BI \-\-track " globs"
+Save only the sessions one of these shell globs matches. Default all.
+.TP
+.BI \-\-ignore " globs"
+Never save the sessions one of these shell globs matches. Default none.
 .TP
 .BI \-\-ai\-resume " on|off"
 Resume the AI tool a pane ran. Default on.

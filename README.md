@@ -35,7 +35,7 @@ OK   3 window record(s)
 OK   3 pane record(s)
 ```
 
-**18** commands, **26** settings, **1** timed daemon, macOS and Linux, tmux **3.2** or later.
+**19** commands, **29** settings, **1** timed daemon, macOS and Linux, tmux **3.2** or later.
 
 ---
 
@@ -103,6 +103,7 @@ Every action is also a command, so a key, a popup and a script reach the same co
 | `pick` | Choose a slot with gum or fzf and restore it |
 | `history [slot]` | List the saves in the history of the last save or of a slot, newest first, with their id, age and counts |
 | `rewind ID [SESSION [NAME]]` | Restore the history save `ID`; with `SESSION`, only that session, under `NAME` when given |
+| `import [FILE]` | Turn a tmux-resurrect save into the slot `resurrect`, which `restore resurrect` brings back. `FILE` defaults to tmux-resurrect's `last` |
 | `closed` | List the windows and panes closed in this server, newest first, with how long ago and their folder |
 | `reopen [N]` | Put closed item `N` back: a window at its index, a pane beside its neighbour, each in its folder. Without `N`, pick one |
 | `preview [slot]` | Print the file, schema, origin home and the window and pane counts |
@@ -131,6 +132,9 @@ Set any option in `~/.tmux.conf` before the plugin loads. The tool takes each on
 | `@persist_revamped_processes` | none | Programs to start again with their saved line, beside the built-in viewers. Each entry is a shell glob |
 | `@persist_revamped_capture_panes` | `off` | `on` saves each pane's visible text and repaints it on restore |
 | `@persist_revamped_capture_args` | `off` | `on` saves each program's full command line and replays it. A line with a shell metacharacter or a quote replays as the bare program |
+| `@persist_revamped_scrollback` | `0` | Lines of history above the screen that a pane capture keeps |
+| `@persist_revamped_track` | all | Shell globs, separated by spaces. Only the sessions one of them matches are saved |
+| `@persist_revamped_ignore` | none | Shell globs, separated by spaces. The sessions one of them matches are never saved |
 | `@persist_revamped_ai_resume` | `on` | `on` resumes the AI coding session a pane ran: Claude Code by its session id, and Codex, OpenCode, Copilot, Crush, Gemini, Qwen, Amp and Aider by their latest session |
 | `@persist_revamped_redact` | none | Extra programs whose pane text is never captured, added to `ssh sudo su vault gpg pass op ssh-add openssl` |
 | `@persist_revamped_restore_on_start` | `off` | `on` restores the last save when the server starts |

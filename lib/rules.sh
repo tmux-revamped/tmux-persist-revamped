@@ -391,6 +391,14 @@ persist_ai_tool() {
   esac
 }
 
+persist_runtime_tool() {
+  persist_is_runtime "$1" || return 1
+  persist_runtime_tool_name=$(persist_ai_script "$2")
+  persist_is_name "${persist_runtime_tool_name}" || return 1
+  command -v "${persist_runtime_tool_name}" >/dev/null 2>&1 || return 1
+  printf '%s' "${persist_runtime_tool_name}"
+}
+
 persist_ai_id() {
   [ "$1" = claude ] && [ -n "${2:-}" ] || return 0
   persist_ai_id_file="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/sessions/$2.json"

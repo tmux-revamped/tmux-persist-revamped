@@ -9,10 +9,12 @@ Guidance for anyone, human or agent, changing tmux-persist-revamped. What it is 
 | Path | Holds |
 |:-----|:------|
 | [`persist-revamped.tmux`](persist-revamped.tmux) | The entry point TPM runs: it runs `bin/persist-revamped apply` |
-| [`bin/persist-revamped`](bin/persist-revamped) | The command: `apply`, `save`, `restore`, `merge`, `slots`, `pick`, `history`, `rewind`, `closed`, `reopen`, `preview`, `verify`, `auto`, `event`, `daemon`, `boot`, `boot-install`, `boot-uninstall`, `boot-sync`, `doctor`, `version`, `help` and the menu. `auto`, `event` and `daemon` load no interface module |
+| [`bin/persist-revamped`](bin/persist-revamped) | The command: `apply`, `save`, `restore`, `merge`, `slots`, `pick`, `history`, `rewind`, `import`, `closed`, `reopen`, `preview`, `verify`, `auto`, `event`, `daemon`, `boot`, `boot-install`, `boot-uninstall`, `boot-sync`, `doctor`, `version`, `help` and the menu. `auto`, `event` and `daemon` load no interface module |
 | [`lib/persist.sh`](lib/persist.sh) | Reading the settings, the save folder and slot paths, the dump of the server, the save with its lock, history and rotation, the timed and event saves, the daemon's tick, and `slots`, `preview` and `verify` |
 | [`lib/guard.sh`](lib/guard.sh) | The name guard: which saved sessions a save carries over, and the records it carries |
 | [`lib/restore.sh`](lib/restore.sh) | Restore and merge, the restore on start, and the placeholder windows of a fresh server |
+| [`lib/import.sh`](lib/import.sh) | `import`: a tmux-resurrect save turned into the slot `resurrect` |
+| [`lib/login.sh`](lib/login.sh) | Whether an `ssh` or `mosh` line only logs in to one host, so a restore may start it again |
 | [`lib/history.sh`](lib/history.sh) | `history` and `rewind`: listing the history and restoring one save from it |
 | [`lib/reopen.sh`](lib/reopen.sh) | `closed` and `reopen`: the closed windows and panes found in the history, and putting one back |
 | [`lib/agent.sh`](lib/agent.sh) | The login agent: the launchd plist, the systemd unit, install, uninstall and sync |
@@ -53,6 +55,11 @@ Guidance for anyone, human or agent, changing tmux-persist-revamped. What it is 
 - A timed or event save that only removes window or pane records, keyed by session, window index and pane index, is held until the same loss has lasted `@persist_revamped_loss_grace` seconds; a loss of another shape starts the wait again. A save that adds anything is written at once, and the `save` command always writes. The pending loss is a checksum of its keys in `@persist_revamped_loss_sum`, first seen at `@persist_revamped_loss_ts`.
 - A timed or event save carries a saved session's window and pane records over in place of a live session of the same name that holds fewer windows, when that session was created after the previous save or is already listed in `@persist_revamped_carry` with the same creation time. The carry ends once the live session holds as many windows as the carried records, and the `save` command writes the live session and empties `@persist_revamped_carry`.
 - Restore on start kills a session it found as a placeholder when its name is all digits, no saved window belongs to it, and it still holds the same single window and pane running the same command; it switches every client of that session to the first restored session first.
+- A save keeps only the sessions `@persist_revamped_track` matches, all when it is empty, less those `@persist_revamped_ignore` matches; both are space-separated shell globs read once per dump.
+- A pane capture reads `capture-pane -S -N` with `@persist_revamped_scrollback` as N, so `0` is the visible screen.
+- A pane whose program is a runtime, such as `node` or `python3`, is saved under the name of the script it runs when that name is a command on `PATH`.
+- `import` converts tmux-resurrect's `pane` and `window` records into this format, unescapes the space its folders carry as a backslash and a space, and writes the slot `resurrect`, never the last save.
+- The save folder and the folder above it are mode 0700, and every save file is 0600 from `mktemp`.
 - Saves are serialized by a lock file created under `set -C`, holding the process ID. A lock older than two minutes is taken over.
 - The save file is one tab-separated record per line, with `\\`, `\t` and `\n` escapes: `window`, `pane` and a final `header` with the schema version, the home folder and the time. The schema version is `1`. A file the bash version wrote restores, and a file this version writes restores in the bash version.
 - A restore puts every window back at its saved index, or a free one when it is taken, and creates every pane in its saved directory, so no `cd` is typed into a pane.

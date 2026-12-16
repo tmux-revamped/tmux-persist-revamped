@@ -28,6 +28,8 @@ REVAMPED_LIB="${persist_revamped_lib}"
 . "${REVAMPED_LIB}/reopen.sh" || exit
 # shellcheck source=SCRIPTDIR/../lib/history.sh
 . "${REVAMPED_LIB}/history.sh" || exit
+# shellcheck source=SCRIPTDIR/../lib/import.sh
+. "${REVAMPED_LIB}/import.sh" || exit
 
 persist_revamped_interface() {
   REVAMPED_UI_NAME=persist-revamped REVAMPED_UI_VERSION="${PERSIST_REVAMPED_VERSION}" REVAMPED_UI_TAGLINE="every session, window and pane, saved and restored"
@@ -64,7 +66,8 @@ usage:
   persist-revamped pick             pick a slot and restore it
   persist-revamped history [slot]   list the saves in the history, newest first
   persist-revamped rewind ID [SESSION [NAME]]
-                                    restore history save ID, or one session of it
+                                    restore save ID, or one of its sessions
+  persist-revamped import [FILE]    turn a tmux-resurrect save into a slot
   persist-revamped closed           list closed windows and panes, newest first
   persist-revamped reopen [N]       put closed item N back, or pick one
   persist-revamped preview [SLOT]   print the header and counts of a save
@@ -82,7 +85,7 @@ usage:
 
 options:
   --interval MINUTES          minutes between two timed saves, 0 for none
-  --watch SECONDS             seconds between two checks for a change, 0 for none
+  --watch SECONDS             seconds between checks for a change, 0 for none
   --dir PATH                  the save folder
   --scope-socket on|off       keep a separate folder per tmux socket
   --halt-file PATH            while it exists, no restore runs at start
@@ -91,6 +94,9 @@ options:
   --boot-grace SECONDS        seconds after a restore with no timed save
   --capture-panes on|off      save what each pane shows
   --capture-args on|off       save the full command line of a program
+  --scrollback LINES          lines of history a pane capture keeps
+  --track GLOBS               save only the sessions these globs match
+  --ignore GLOBS              never save the sessions these globs match
   --ai-resume on|off          resume the AI tool a pane ran
   --redact LIST               programs whose panes are never captured
   --backups COUNT             newest saves kept in the history of a slot
@@ -126,7 +132,7 @@ tmux options:
   @persist_revamped_restore_key        key that restores (default C-r)
   @persist_revamped_pick_key           key of the slot picker (default none)
   @persist_revamped_interval           minutes between saves (default 15)
-  @persist_revamped_watch              seconds between change checks (default 10)
+  @persist_revamped_watch              seconds between checks (default 10)
   @persist_revamped_dir                the save folder (default none)
   @persist_revamped_scope_socket       per socket folders (default on)
   @persist_revamped_halt_file          file that stops restore (default none)
@@ -135,6 +141,9 @@ tmux options:
   @persist_revamped_boot_grace         seconds without a save (default 60)
   @persist_revamped_capture_panes      save pane contents (default off)
   @persist_revamped_capture_args       save command lines (default off)
+  @persist_revamped_scrollback         history lines captured (default 0)
+  @persist_revamped_track              sessions to save (default all)
+  @persist_revamped_ignore             sessions never saved (default none)
   @persist_revamped_ai_resume          resume AI tools (default on)
   @persist_revamped_redact             never capture these (default none)
   @persist_revamped_backups            newest saves kept (default 5)
@@ -383,6 +392,7 @@ persist_revamped_dispatch() {
   pick) persist_revamped_pick ;;
   history) persist_history "${2:-}" ;;
   rewind) persist_rewind "${2:-}" "${3:-}" "${4:-}" ;;
+  import) persist_import "${2:-}" ;;
   closed) persist_closed ;;
   reopen) persist_reopen_command "${2:-}" ;;
   preview) persist_preview "${2:-}" ;;

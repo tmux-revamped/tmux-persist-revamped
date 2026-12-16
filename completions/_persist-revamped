@@ -11,6 +11,7 @@ _persist_revamped() {
     'pick:pick a slot and restore it'
     'history:list the saves in the history, newest first'
     'rewind:restore a history save, or one session of it'
+    'import:turn a tmux-resurrect save into slot resurrect'
     'closed:list closed windows and panes, newest first'
     'reopen:put a closed window or pane back'
     'preview:print the header and counts of a save'
@@ -33,6 +34,9 @@ _persist_revamped() {
     '--restore-on-start[restore once at start]:value:(on off)' \
     '--capture-panes[save what each pane shows]:value:(on off)' \
     '--capture-args[save the full command line]:value:(on off)' \
+    '--scrollback[lines of history a pane capture keeps]:value:' \
+    '--track[save only the sessions these globs match]:value:' \
+    '--ignore[never save the sessions these globs match]:value:' \
     '--ai-resume[resume the AI tool a pane ran]:value:(on off)' \
     '--rewrite-home[rewrite the saved home folder]:value:(on off)' \
     '--vim-sessions[start vim with Session.vim]:value:(on off)' \

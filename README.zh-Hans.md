@@ -35,7 +35,7 @@ OK   3 window record(s)
 OK   3 pane record(s)
 ```
 
-**18** 个命令、**26** 项设置、**1** 个定时保存守护进程，支持 macOS 和 Linux，需要 tmux **3.2** 或更高版本。
+**19** 个命令、**29** 项设置、**1** 个定时保存守护进程，支持 macOS 和 Linux，需要 tmux **3.2** 或更高版本。
 
 ---
 
@@ -103,6 +103,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `pick` | 用 gum 或 fzf 选择槽位并恢复 |
 | `history [slot]` | 按从新到旧列出最近保存或某个槽位的历史，附带编号、距今时间和数量 |
 | `rewind ID [SESSION [NAME]]` | 恢复历史中的保存 `ID`；给出 `SESSION` 时只恢复该会话，给出 `NAME` 时使用该名字 |
+| `import [FILE]` | 把 tmux-resurrect 的保存转换为槽位 `resurrect`，用 `restore resurrect` 恢复。`FILE` 默认是 tmux-resurrect 的 `last` |
 | `closed` | 按从新到旧列出此服务器中关闭的窗口和窗格，附带距今时间和文件夹 |
 | `reopen [N]` | 把关闭的第 `N` 项放回：窗口回到原序号，窗格回到相邻窗格旁，各自在原文件夹中。不给 `N` 时进行选择 |
 | `preview [slot]` | 输出文件、模式、来源主目录以及窗口数和窗格数 |
@@ -131,6 +132,9 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_processes` | 无 | 除内置查看器外，用保存的命令行重新启动的程序。每一项都是 shell 通配符 |
 | `@persist_revamped_capture_panes` | `off` | `on` 保存每个窗格的可见文本，并在恢复时重新绘制 |
 | `@persist_revamped_capture_args` | `off` | `on` 保存每个程序的完整命令行并重放。含有 shell 元字符或引号的命令行只重放程序名 |
+| `@persist_revamped_scrollback` | `0` | 窗格保存时保留屏幕上方多少行历史 |
+| `@persist_revamped_track` | 全部 | 以空格分隔的 shell 通配符。只保存与其中之一匹配的会话 |
+| `@persist_revamped_ignore` | 无 | 以空格分隔的 shell 通配符。与其中之一匹配的会话永不保存 |
 | `@persist_revamped_ai_resume` | `on` | `on` 恢复窗格运行过的 AI 编程会话：Claude Code 按会话 ID，Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp 和 Aider 按最近的会话 |
 | `@persist_revamped_redact` | 无 | 不保存窗格文本的额外程序，添加到 `ssh sudo su vault gpg pass op ssh-add openssl` 中 |
 | `@persist_revamped_restore_on_start` | `off` | `on` 在服务器启动时恢复最近一次保存 |

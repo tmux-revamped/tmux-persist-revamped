@@ -296,3 +296,15 @@ setup() {
   # Assert
   [[ "${output}" == "0|ynn" ]]
 }
+
+@test "rules - a tool a runtime runs is saved under its own name when that name is a command" {
+  # Arrange
+  persist_stand_in tldr 'exit 0'
+  local script="persist_runtime_tool node 'node /opt/lib/tldr/bin/tldr tar'; printf '|'; persist_runtime_tool node 'node /srv/app/server.js'; printf '%s|' \"\$?\"; persist_runtime_tool vim 'vim tldr'; printf '%s|' \"\$?\"; persist_pane_program '100 1 node /opt/lib/tldr/bin/tldr tar' 1 node off off; printf '%s' \"\${PERSIST_REVAMPED_PANE_CMD}\""
+
+  # Act
+  PATH="${BATS_TEST_TMPDIR}/stubs:${PATH}" lib_run persist "${script}"
+
+  # Assert
+  [[ "${output}" == "tldr|1|1|tldr" ]]
+}

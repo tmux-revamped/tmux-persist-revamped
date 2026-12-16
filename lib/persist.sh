@@ -182,6 +182,7 @@ persist_pane_program() {
   if [ "$4" = on ]; then
     PERSIST_REVAMPED_PANE_FULL="${persist_pane_program_cmd}"
   fi
+  persist_pane_program_named=$(persist_runtime_tool "$3" "${persist_pane_program_cmd}") && PERSIST_REVAMPED_PANE_CMD="${persist_pane_program_named}"
   [ "$5" = on ] || return 0
   persist_pane_program_tool=$(persist_ai_tool "$3" "${persist_pane_program_cmd}") || return 0
   persist_pane_program_pid="${persist_pane_program_child%%"${PERSIST_REVAMPED_TAB}"*}"
@@ -190,10 +191,16 @@ persist_pane_program() {
   PERSIST_REVAMPED_PANE_AI=$(persist_ai_id "${persist_pane_program_tool}" "${persist_pane_program_pid}")
 }
 
+persist_tracked() {
+  [ -z "${PERSIST_REVAMPED_V_TRACK}" ] || persist_match "$1" "${PERSIST_REVAMPED_V_TRACK}" || return 1
+  ! persist_match "$1" "${PERSIST_REVAMPED_V_IGNORE}"
+}
+
 persist_dump_windows() {
   persist_dump_windows_list=$(tmux list-windows -a -F "#{session_name}${PERSIST_REVAMPED_US}#{window_index}${PERSIST_REVAMPED_US}#{window_name}${PERSIST_REVAMPED_US}#{window_active}${PERSIST_REVAMPED_US}#{window_layout}${PERSIST_REVAMPED_US}#{window_zoomed_flag}" 2>/dev/null) || persist_dump_windows_list=""
   while IFS="${PERSIST_REVAMPED_US}" read -r persist_dump_windows_s persist_dump_windows_wi persist_dump_windows_wn persist_dump_windows_wa persist_dump_windows_wl persist_dump_windows_wz; do
     [ -n "${persist_dump_windows_s}" ] || continue
+    persist_tracked "${persist_dump_windows_s}" || continue
     persist_join window "${persist_dump_windows_s}" "${persist_dump_windows_wi}" "${persist_dump_windows_wn}" "${persist_dump_windows_wa}" "${persist_dump_windows_wl}" "${persist_dump_windows_wz}"
   done <<EOF
 ${persist_dump_windows_list}
@@ -201,7 +208,7 @@ EOF
 }
 
 persist_dump_content() {
-  persist_dump_content_raw=$(tmux capture-pane -p -t "$1" 2>/dev/null) || persist_dump_content_raw=""
+  persist_dump_content_raw=$(tmux capture-pane -p -S "-${PERSIST_REVAMPED_V_SCROLLBACK}" -t "$1" 2>/dev/null) || persist_dump_content_raw=""
   persist_strip_blanks "${persist_dump_content_raw}"
 }
 
@@ -223,6 +230,9 @@ persist_dump_panes() {
   PERSIST_REVAMPED_V_CAPTURE="${PERSIST_REVAMPED_OUT}"
   persist_opt capture_args
   PERSIST_REVAMPED_V_CAPTURE_ARGS="${PERSIST_REVAMPED_OUT}"
+  persist_opt scrollback
+  PERSIST_REVAMPED_V_SCROLLBACK="${PERSIST_REVAMPED_OUT}"
+  persist_is_number "${PERSIST_REVAMPED_V_SCROLLBACK}" || PERSIST_REVAMPED_V_SCROLLBACK=0
   persist_opt ai_resume
   PERSIST_REVAMPED_V_AI="${PERSIST_REVAMPED_OUT}"
   persist_sensitive
@@ -234,6 +244,7 @@ persist_dump_panes() {
   persist_dump_panes_list=$(tmux list-panes -a -F "#{session_name}${PERSIST_REVAMPED_US}#{window_index}${PERSIST_REVAMPED_US}#{pane_index}${PERSIST_REVAMPED_US}#{pane_active}${PERSIST_REVAMPED_US}#{pane_current_path}${PERSIST_REVAMPED_US}#{pane_current_command}${PERSIST_REVAMPED_US}#{pane_pid}" 2>/dev/null) || persist_dump_panes_list=""
   while IFS="${PERSIST_REVAMPED_US}" read -r persist_dump_panes_s persist_dump_panes_wi persist_dump_panes_pi persist_dump_panes_pa persist_dump_panes_pp persist_dump_panes_pc persist_dump_panes_pid; do
     [ -n "${persist_dump_panes_s}" ] || continue
+    persist_tracked "${persist_dump_panes_s}" || continue
     persist_dump_pane "${persist_dump_panes_s}" "${persist_dump_panes_wi}" "${persist_dump_panes_pi}" "${persist_dump_panes_pa}" "${persist_dump_panes_pp}" "${persist_dump_panes_pc}" "${persist_dump_panes_pid}"
   done <<EOF
 ${persist_dump_panes_list}
@@ -241,6 +252,10 @@ EOF
 }
 
 persist_dump() {
+  persist_opt track
+  PERSIST_REVAMPED_V_TRACK="${PERSIST_REVAMPED_OUT}"
+  persist_opt ignore
+  PERSIST_REVAMPED_V_IGNORE="${PERSIST_REVAMPED_OUT}"
   persist_dump_windows
   persist_dump_panes
   persist_now
@@ -472,7 +487,7 @@ persist_save() {
   persist_slot_file "${persist_save_root}" "${1:-}"
   PERSIST_REVAMPED_FILE="${PERSIST_REVAMPED_OUT}"
   mkdir -p "${PERSIST_REVAMPED_FILE%/*}" 2>/dev/null || persist_save_failed "mkdir ${PERSIST_REVAMPED_FILE%/*} failed" || return
-  chmod 0700 "${persist_save_root}" 2>/dev/null || :
+  chmod 0700 "${persist_save_dir_base}" "${persist_save_root}" 2>/dev/null || :
   persist_lock_acquire "${persist_save_root}/.save.lock" || {
     revamped_log_error persist_save "another save holds ${persist_save_root}/.save.lock" || return
     return 1

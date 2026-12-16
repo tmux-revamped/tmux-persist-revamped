@@ -929,3 +929,56 @@ exec '${real_ps}' \"\$@\""
   actual="$(window_records)"
   [[ "${actual}" == "test:0:now" ]]
 }
+
+@test "save - track and ignore globs choose the sessions a save keeps" {
+  # Arrange
+  tmux new-session -d -s work-api
+  tmux new-session -d -s work-web
+  tmux new-session -d -s scratch
+  option track 'work-* scratch'
+  option ignore '*-web scratch'
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  local dir
+  dir=$(save_dir)
+  actual="$(awk -F '\t' '$1 == "window" || $1 == "pane" { print $1 ":" $2 }' "${dir}/last.txt")"
+  [[ "${actual}" == "window:work-api"$'\n'"pane:work-api" ]]
+}
+
+@test "save - scrollback keeps lines above the screen in a pane capture" {
+  # Arrange
+  option capture_panes on
+  option scrollback 500
+  tmux send-keys -t test:0.0 "seq 1 300" Enter
+  wait_for pane_shows test:0.0 "300"
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  local dir
+  dir=$(save_dir)
+  grep -qF '\n1\n2\n3\n' "${dir}/last.txt"
+}
+
+@test "save - a save file is readable by its owner alone and its folder is closed to others" {
+  # Arrange
+  local dir file mode folder
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  dir=$(save_dir)
+  file=$(cd "${dir}" && readlink last.txt)
+  mode=$(stat -c %a "${dir}/${file}" 2>/dev/null || stat -f %Lp "${dir}/${file}")
+  [[ "${mode}" == 600 ]]
+  folder=$(stat -c %a "${XDG_STATE_HOME}/tmux/persist" 2>/dev/null || stat -f %Lp "${XDG_STATE_HOME}/tmux/persist")
+  [[ "${folder}" == 700 ]]
+}

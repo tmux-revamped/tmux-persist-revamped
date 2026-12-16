@@ -546,3 +546,81 @@ T=$'\t'
   [[ "${actual}" == *awk* ]]
   run ! pane_shows test:7 lazygit
 }
+
+resurrect_save() {
+  local layout
+  layout=$(tmux display-message -p -t test:0 '#{window_layout}')
+  mkdir -p "$(dirname "$1")" "${WORK}/my dir"
+  {
+    printf 'pane\twork\t1\t1\t:*\t0\tlogs\t:%s/my\\ dir\t1\tbash\t:\n' "${WORK}"
+    printf 'pane\tdocs\t2\t1\t:*\t0\tdocs\t:%s\t1\tbash\t:\n' "${WORK}"
+    printf 'window\twork\t1\t:logs\t1\t:*Z\t%s\t:\n' "${layout}"
+    printf 'window\tdocs\t2\t:read\\me\t1\t:*\t%s\t:\n' "${layout}"
+    printf 'state\twork\tdocs\n'
+  } >"$1"
+}
+
+@test "restore - import turns a tmux-resurrect save into the slot resurrect" {
+  # Arrange
+  resurrect_save "${WORK}/resurrect.txt"
+
+  # Act
+  tool import "${WORK}/resurrect.txt"
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  [[ "${output}" == "Imported. 2 sessions are in the slot resurrect. Restore with: persist-revamped restore resurrect" ]]
+  local slot
+  slot="$(save_dir)/slots/resurrect.txt"
+  actual="$(awk -F '\t' '$1 != "header" { print $1 ":" $2 ":" $3 ":" $4 ":" $5 ":" $6 }' "${slot}")"
+  [[ "${actual}" == "pane:work:1:0:1:${WORK}/my dir"$'\n'"pane:docs:2:0:1:${WORK}"$'\n'"window:work:1:logs:1:"*$'\n'"window:docs:2:read\\\\me:1:"* ]]
+  run awk -F '\t' '$1 == "window" { print $7 }' "${slot}"
+  [[ "${output}" == "1"$'\n'"0" ]]
+}
+
+@test "restore - an imported slot restores the windows in their folders" {
+  # Arrange
+  resurrect_save "${WORK}/resurrect.txt"
+  tool import "${WORK}/resurrect.txt"
+
+  # Act
+  tool restore resurrect
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(tmux display-message -p -t work:1 '#{window_name} #{pane_current_path}')"
+  [[ "${actual}" == "logs ${WORK}/my dir" ]]
+}
+
+@test "restore - import reads tmux-resurrect's last file from its own folder by default" {
+  # Arrange
+  resurrect_save "${HOME}/.tmux/resurrect/last"
+  grep -v docs "${HOME}/.tmux/resurrect/last" >"${WORK}/one" && mv "${WORK}/one" "${HOME}/.tmux/resurrect/last"
+
+  # Act
+  tool import
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  [[ "${output}" == "Imported. 1 session is in the slot resurrect. Restore with: persist-revamped restore resurrect" ]]
+}
+
+@test "restore - import names a missing file and refuses one with no window" {
+  # Arrange
+  export XDG_DATA_HOME="${WORK}/data"
+  tool import
+  local missing="${output}"
+  printf 'state\twork\tdocs\n' >"${WORK}/empty.txt"
+
+  # Act
+  tool import "${WORK}/empty.txt"
+
+  # Assert
+  [[ "${missing}" == "persist-revamped: no tmux-resurrect save at ${WORK}/data/tmux/resurrect/last. run 'persist-revamped help' for usage." ]]
+  [[ "${status}" -eq 1 ]]
+  [[ "${output}" == "persist-revamped: ${WORK}/empty.txt holds no window, so it is not a tmux-resurrect save. run 'persist-revamped help' for usage." ]]
+  local slots
+  slots="$(save_dir)/slots"
+  run find "${slots}" -name '.import.*'
+  [[ -z "${output}" ]]
+}

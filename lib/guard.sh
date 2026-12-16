@@ -7,6 +7,7 @@ persist_live_sessions() {
   persist_live_sessions_list=$(tmux list-sessions -F "#{session_created}${PERSIST_REVAMPED_US}#{session_windows}${PERSIST_REVAMPED_US}#{session_name}" 2>/dev/null) || persist_live_sessions_list=""
   while IFS="${PERSIST_REVAMPED_US}" read -r persist_live_sessions_created persist_live_sessions_windows persist_live_sessions_name; do
     [ -n "${persist_live_sessions_name}" ] || continue
+    persist_tracked "${persist_live_sessions_name}" || continue
     persist_field "${persist_live_sessions_name}"
     printf '%s\t%s\t%s\n' "${persist_live_sessions_created}" "${persist_live_sessions_windows}" "${PERSIST_REVAMPED_OUT}"
   done <<EOT

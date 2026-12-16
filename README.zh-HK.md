@@ -35,7 +35,7 @@ OK   3 window record(s)
 OK   3 pane record(s)
 ```
 
-**18** 個指令、**26** 項設定、**1** 個計時儲存的常駐程式，支援 macOS 和 Linux，需要 tmux **3.2** 或更新版本。
+**19** 個指令、**29** 項設定、**1** 個計時儲存的常駐程式，支援 macOS 和 Linux，需要 tmux **3.2** 或更新版本。
 
 ---
 
@@ -103,6 +103,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `pick` | 用 gum 或 fzf 選擇槽位並還原 |
 | `history [slot]` | 按從新到舊列出最近儲存或某個槽位的歷史，附帶編號、距今時間和數量 |
 | `rewind ID [SESSION [NAME]]` | 還原歷史中的儲存 `ID`；提供 `SESSION` 時只還原該工作階段，提供 `NAME` 時使用該名稱 |
+| `import [FILE]` | 把 tmux-resurrect 的儲存轉換為槽位 `resurrect`，用 `restore resurrect` 還原。`FILE` 預設是 tmux-resurrect 的 `last` |
 | `closed` | 按從新到舊列出此伺服器中關閉的視窗和窗格，附帶距今時間和資料夾 |
 | `reopen [N]` | 把關閉的第 `N` 項放回：視窗回到原編號，窗格回到相鄰窗格旁，各自在原資料夾中。不提供 `N` 時進行選擇 |
 | `preview [slot]` | 輸出檔案、結構版本、來源主目錄以及視窗數和窗格數 |
@@ -131,6 +132,9 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_processes` | 無 | 除內建檢視器外，用儲存的指令行重新啟動的程式。每一項都是 shell 萬用字元 |
 | `@persist_revamped_capture_panes` | `off` | `on` 儲存每個窗格的可見文字，並在還原時重新繪製 |
 | `@persist_revamped_capture_args` | `off` | `on` 儲存每個程式的完整指令列並重播。含有 shell 特殊字元或引號的指令列只重播程式名稱 |
+| `@persist_revamped_scrollback` | `0` | 窗格儲存時保留畫面上方多少行歷史 |
+| `@persist_revamped_track` | 全部 | 以空格分隔的 shell 萬用字元。只儲存與其中之一相符的工作階段 |
+| `@persist_revamped_ignore` | 無 | 以空格分隔的 shell 萬用字元。與其中之一相符的工作階段永不儲存 |
 | `@persist_revamped_ai_resume` | `on` | `on` 還原窗格執行過的 AI 編程工作階段：Claude Code 按工作階段 ID，Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp 和 Aider 按最近的工作階段 |
 | `@persist_revamped_redact` | 無 | 不儲存窗格文字的額外程式，加入 `ssh sudo su vault gpg pass op ssh-add openssl` 中 |
 | `@persist_revamped_restore_on_start` | `off` | `on` 在伺服器啟動時還原最近一次儲存 |

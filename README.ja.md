@@ -35,7 +35,7 @@ OK   3 window record(s)
 OK   3 pane record(s)
 ```
 
-コマンド **18** 個、設定 **26** 個、タイマー保存のデーモン **1** つ、macOS と Linux、tmux **3.2** 以降。
+コマンド **19** 個、設定 **29** 個、タイマー保存のデーモン **1** つ、macOS と Linux、tmux **3.2** 以降。
 
 ---
 
@@ -103,6 +103,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `pick` | gum または fzf でスロットを選んで復元します |
 | `history [slot]` | 最後の保存またはスロットの履歴を新しい順に、ID、経過時間、数とともに一覧表示します |
 | `rewind ID [SESSION [NAME]]` | 履歴の保存 `ID` を復元します。`SESSION` を指定するとそのセッションだけを、`NAME` があればその名前で復元します |
+| `import [FILE]` | tmux-resurrect の保存をスロット `resurrect` に変換します。`restore resurrect` で復元します。`FILE` の既定は tmux-resurrect の `last` です |
 | `closed` | このサーバーで閉じたウィンドウとペインを、新しい順に、経過時間とフォルダー付きで一覧表示します |
 | `reopen [N]` | 閉じた項目 `N` を戻します。ウィンドウは元の番号に、ペインは隣のペインの横に、それぞれのフォルダーで開きます。`N` がなければ選択します |
 | `preview [slot]` | ファイル、スキーマ、保存元のホーム、ウィンドウ数とペイン数を表示します |
@@ -131,6 +132,9 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_processes` | なし | 組み込みのビューアーに加えて、保存した行でもう一度起動するプログラム。各項目はシェルのグロブです |
 | `@persist_revamped_capture_panes` | `off` | `on` で各ペインの表示テキストを保存し、復元時に描き直します |
 | `@persist_revamped_capture_args` | `off` | `on` で各プログラムのコマンドライン全体を保存して再実行します。シェルのメタ文字や引用符を含む行は、プログラム名だけで再実行されます |
+| `@persist_revamped_scrollback` | `0` | ペインの保存で画面より上の履歴を何行残すか |
+| `@persist_revamped_track` | すべて | スペース区切りのシェルのグロブ。どれかに一致するセッションだけを保存します |
+| `@persist_revamped_ignore` | なし | スペース区切りのシェルのグロブ。どれかに一致するセッションは保存しません |
 | `@persist_revamped_ai_resume` | `on` | `on` でペインが実行していた AI コーディングセッションを再開します。Claude Code はセッション ID で、Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp、Aider は最新のセッションで再開します |
 | `@persist_revamped_redact` | なし | ペインのテキストを保存しない追加のプログラム。`ssh sudo su vault gpg pass op ssh-add openssl` に追加されます |
 | `@persist_revamped_restore_on_start` | `off` | `on` でサーバーの起動時に最後の保存を復元します |

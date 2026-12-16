@@ -13,6 +13,9 @@ restore_on_start	off
 boot_grace	60
 capture_panes	off
 capture_args	off
+scrollback	0
+track
+ignore
 ai_resume	on
 redact
 backups	5
@@ -31,8 +34,8 @@ boot_label	tmux-persist-revamped
 save_key	C-s
 restore_key	C-r
 pick_key'
-PERSIST_REVAMPED_NAMES='interval watch dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args ai_resume redact backups event_debounce loss_grace pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label save_key restore_key pick_key'
-PERSIST_REVAMPED_CARRIED='interval watch dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args ai_resume redact backups event_debounce loss_grace pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label'
+PERSIST_REVAMPED_NAMES='interval watch dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args scrollback track ignore ai_resume redact backups event_debounce loss_grace pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label save_key restore_key pick_key'
+PERSIST_REVAMPED_CARRIED='interval watch dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args scrollback track ignore ai_resume redact backups event_debounce loss_grace pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label'
 PERSIST_REVAMPED_KINDS='interval	number
 watch	number
 scope_socket	on off
@@ -40,6 +43,7 @@ restore_on_start	on off
 boot_grace	number
 capture_panes	on off
 capture_args	on off
+scrollback	number
 ai_resume	on off
 backups	number
 event_debounce	number
@@ -86,6 +90,9 @@ PERSIST_REVAMPED_POP=''
 PERSIST_REVAMPED_AGENT=''
 PERSIST_REVAMPED_V_CAPTURE=''
 PERSIST_REVAMPED_V_CAPTURE_ARGS=''
+PERSIST_REVAMPED_V_SCROLLBACK=0
+PERSIST_REVAMPED_V_TRACK=''
+PERSIST_REVAMPED_V_IGNORE=''
 PERSIST_REVAMPED_V_AI=''
 PERSIST_REVAMPED_V_REDACT=''
 PERSIST_REVAMPED_V_FOREST=''
