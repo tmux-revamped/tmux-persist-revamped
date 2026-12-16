@@ -140,7 +140,9 @@ persist_hooks() {
 
 persist_daemon_sync() {
   persist_opt interval
-  if persist_positive "${PERSIST_REVAMPED_OUT}"; then
+  persist_daemon_sync_interval="${PERSIST_REVAMPED_OUT}"
+  persist_opt watch
+  if persist_positive "${persist_daemon_sync_interval}" || persist_positive "${PERSIST_REVAMPED_OUT}"; then
     revamped_ticker_start "${REVAMPED_LIB%/lib}/bin/persist-revamped"
     return 0
   fi

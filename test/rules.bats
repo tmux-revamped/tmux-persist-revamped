@@ -215,17 +215,41 @@ setup() {
   [[ "${output}" == $'12\t/usr/local/bin/vim a.txt|12\t/usr/local/bin/vim a.txt' ]]
 }
 
-@test "rules - the proclist and the redact list add the extra entries to the defaults" {
+@test "rules - the redact list adds the extra entries to the defaults" {
   # Arrange
-  local persist_revamped_processes="lazygit k9s"
   local persist_revamped_redact="mysql"
-  local script="persist_proclist; printf \"%s|\" \"\${PERSIST_REVAMPED_OUT}\"; persist_sensitive; printf \"%s\" \"\${PERSIST_REVAMPED_OUT}\""
+  local script="persist_sensitive; printf \"%s\" \"\${PERSIST_REVAMPED_OUT}\""
 
   # Act
-  PERSIST_REVAMPED_PROCESSES="${persist_revamped_processes}" PERSIST_REVAMPED_REDACT="${persist_revamped_redact}" lib_run persist "${script}"
+  PERSIST_REVAMPED_REDACT="${persist_revamped_redact}" lib_run persist "${script}"
 
   # Assert
-  [[ "${output}" == *"claude codex lazygit k9s|ssh sudo su vault gpg pass op ssh-add openssl mysql" ]]
+  [[ "${output}" == "ssh sudo su vault gpg pass op ssh-add openssl mysql" ]]
+}
+
+@test "rules - a viewer starts again only without an option that runs commands or writes files" {
+  # Arrange
+  local line
+  local -a lines=(
+    "vim" "vim -R notes.txt" "vim +10 notes.txt" "vim +/needle notes.txt" "vim +" "vim -- -c"
+    "vim -c x notes.txt" "vim -S s.vim" "vim --cmd x" "vim +x notes.txt" "vim +/a/b notes.txt"
+    "less +F app.log" "less +G app.log" "less -o out app.log" "less --log-file=x app.log"
+    "man -P cat ls" "man ls" "emacs -nw notes.txt" "emacs --eval x" "emacs -batch"
+    "weechat -r x" "mutt -e x" "tail -f app.log" "vim +/a|b notes.txt" "ssh host" "make test"
+    "vim --noplugin notes.txt"
+  )
+
+  local script="while IFS= read -r line; do if persist_args_safe \"\${line%% *}\" \"\${line}\"; then printf 'run '; else printf 'type '; fi; done <<EOF"
+  for line in "${lines[@]}"; do
+    script+=$'\n'"${line}"
+  done
+  script+=$'\nEOF'
+
+  # Act
+  lib_run rules "${script}"
+
+  # Assert
+  [[ "${output}" == "run run run run run run type type type type type run run type type type run run type type type type run run type type run " ]]
 }
 
 @test "rules - an option reads the environment first, then tmux, then the default, and nothing means the default" {

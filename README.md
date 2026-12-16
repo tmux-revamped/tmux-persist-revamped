@@ -81,7 +81,7 @@ run-shell ~/.tmux/plugins/tmux-persist-revamped/persist-revamped.tmux
 
 ## Usage
 
-Press `prefix + C-s` to save and `prefix + C-r` to restore the last save. The timed save starts when the plugin loads and runs every 15 minutes. A save records every session, window and pane: names, indexes, layouts, zoom, the active window and pane, each pane's folder and the program it runs. A restore rebuilds that tree, opens every pane in its saved folder and starts the program again when it is on the replay list.
+Press `prefix + C-s` to save and `prefix + C-r` to restore the last save. When the plugin loads, a daemon starts that saves within 10 seconds of a change to any session, window, pane, folder or program, and also every 15 minutes. A save records every session, window and pane: names, indexes, layouts, zoom, the active window and pane, each pane's folder and the program it runs. A restore rebuilds that tree, opens every pane in its saved folder and starts the program again when it is a viewer or on your list; any other program is typed at the prompt for you to run.
 
 To restore when the server starts and save more often:
 
@@ -101,6 +101,10 @@ Every action is also a command, so a key, a popup and a script reach the same co
 | `merge session [slot]` | Restore one session, only when no session of that name exists |
 | `slots` | List the named slots |
 | `pick` | Choose a slot with gum or fzf and restore it |
+| `history [slot]` | List the saves in the history of the last save or of a slot, newest first, with their id, age and counts |
+| `rewind ID [SESSION [NAME]]` | Restore the history save `ID`; with `SESSION`, only that session, under `NAME` when given |
+| `closed` | List the windows and panes closed in this server, newest first, with how long ago and their folder |
+| `reopen [N]` | Put closed item `N` back: a window at its index, a pane beside its neighbour, each in its folder. Without `N`, pick one |
 | `preview [slot]` | Print the file, schema, origin home and the window and pane counts |
 | `verify [slot]` | Check the header, the record counts and the age of a save |
 | `auto` | Save when the interval has passed since the last timed save |
@@ -121,9 +125,10 @@ Set any option in `~/.tmux.conf` before the plugin loads. The tool takes each on
 | Option | Default | Meaning |
 |:---|:---|:---|
 | `@persist_revamped_interval` | `15` | Minutes between timed saves. `0` turns the timed save off |
+| `@persist_revamped_watch` | `10` | Seconds between two checks for a new, closed, moved or renamed session, window or pane, a new folder or a new program. A check that finds one saves at once. `0` turns the check off |
 | `@persist_revamped_dir` | none | Save folder, `$XDG_STATE_HOME/tmux/persist` by default. A leading `~` is expanded, and so are `$HOME` and `$HOSTNAME` |
 | `@persist_revamped_scope_socket` | `on` | Give every server other than the default socket its own folder |
-| `@persist_revamped_processes` | none | Extra programs to replay, added to the built-in list. Each entry is a shell glob |
+| `@persist_revamped_processes` | none | Programs to start again with their saved line, beside the built-in viewers. Each entry is a shell glob |
 | `@persist_revamped_capture_panes` | `off` | `on` saves each pane's visible text and repaints it on restore |
 | `@persist_revamped_capture_args` | `off` | `on` saves each program's full command line and replays it. A line with a shell metacharacter or a quote replays as the bare program |
 | `@persist_revamped_ai_resume` | `on` | `on` resumes the AI coding session a pane ran: Claude Code by its session id, and Codex, OpenCode, Copilot, Crush, Gemini, Qwen, Amp and Aider by their latest session |
@@ -134,8 +139,9 @@ Set any option in `~/.tmux.conf` before the plugin loads. The tool takes each on
 | `@persist_revamped_boot_command` | `new-session -d` | Arguments the login agent passes to tmux |
 | `@persist_revamped_boot_label` | `tmux-persist-revamped` | The launchd label or systemd unit name |
 | `@persist_revamped_boot_grace` | `60` | Seconds after a restore on start with no timed or event save |
-| `@persist_revamped_backups` | `5` | Saves kept in each slot's history, the current one included. The floor is `1` |
+| `@persist_revamped_backups` | `5` | Newest saves kept in each slot's history, the current one included, beside the last save of each hour for a day and of each day for a week. The floor is `1` |
 | `@persist_revamped_event_debounce` | `0` | Seconds. Above `0`, closing a session or window saves at most once per period |
+| `@persist_revamped_loss_grace` | `15` | Seconds. A timed or event save that only removes windows or panes waits until the loss has lasted this long, so a shutdown never replaces a full save. `0` saves it at once |
 | `@persist_revamped_stale_secs` | `0` | `verify` warns about a save older than this many seconds. `0` turns the check off |
 | `@persist_revamped_vim_sessions` | `off` | `on` reopens vim, nvim, vi, gvim or mvim with `-S` when `Session.vim` is in the pane's folder |
 | `@persist_revamped_rewrite_home` | `off` | `on` rewrites the saved home folder to the current one, for a save moved between machines |
@@ -147,7 +153,7 @@ Set any option in `~/.tmux.conf` before the plugin loads. The tool takes each on
 | `@persist_revamped_pre_restore_hook` | none | Shell command run before each restore |
 | `@persist_revamped_post_restore_hook` | none | Shell command run after each restore |
 
-The replay list is `vi vim nvim emacs nano man less more tail top htop btop watch ssh mosh irssi weechat mutt claude codex`. A pane running anything else comes back as a shell in the right folder. `@persist_revamped_enable_logging` set to `1` writes errors to `~/.tmux/persist-revamped-logs`. `@revamped_theme` sets the look of every family tool.
+The built-in viewers are `vi vim nvim view gvim mvim emacs nano hx less more man tail top htop btop tig lazygit irssi weechat mutt claude codex`. A viewer starts again unless its saved line holds an option that runs a command or writes a file, such as `vim -c`, `less -o` or `man -P`; then its line is typed at the prompt and not run. A pane running any other program, `ssh`, `mosh` and `watch` among them, comes back as a shell in the right folder with the program's line typed at the prompt, so Enter runs it again. Add a program to `@persist_revamped_processes` to have it started without asking. `@persist_revamped_enable_logging` set to `1` writes errors to `~/.tmux/persist-revamped-logs`. `@revamped_theme` sets the look of every family tool.
 
 ## Key bindings
 
@@ -165,11 +171,11 @@ The replay list is `vi vim nvim emacs nano man less more tail top htop btop watc
 
 **Saving.** A save reads the server with `list-windows -a` and `list-panes -a`, writes one escaped record per window and pane to a temporary file, and moves it into `history/` under a timestamped name. The slot, `last.txt` or `slots/NAME.txt`, is a link to the newest file. An interrupted save never leaves a partial file.
 
-**History.** A save identical to the previous one is dropped. Files beyond `@persist_revamped_backups` are deleted. A save with no windows never replaces one that has some, because a server holds no session while it starts and while it closes its last one. One save runs at a time, behind a lock file that a killed save cannot hold for more than two minutes.
+**History.** A save identical to the previous one is dropped. The history keeps the newest `@persist_revamped_backups` saves, the last save of each hour for a day and the last of each day for a week, and deletes the rest. `history` lists them, and `rewind ID` restores one, or only one of its sessions, under its own name or another. A save with no windows never replaces one that has some, because a server holds no session while it starts and while it closes its last one. A timed or event save that only removes windows or panes waits until the loss has lasted `@persist_revamped_loss_grace` seconds, because a shutdown closes them one by one and never lasts that long; a save that adds anything is written at once, and `save` always writes. One save runs at a time, behind a lock file that a killed save cannot hold for more than two minutes.
 
-**Restoring.** A restore recreates each session and puts every window back at its saved index, or at a free one when that index is taken. Every window and pane is created in its saved folder. A program on the replay list starts again once the pane's shell is up. Layouts, the active window, the active pane and zoom are applied last. A file the bash version wrote restores, and the file format and its schema version are unchanged.
+**Restoring.** A restore recreates each session and puts every window back at its saved index, or at a free one when that index is taken. Every window and pane is created in its saved folder. A viewer, or a program on your list, starts again once the pane's shell is up; any other program's line is typed without Enter. Layouts, the active window, the active pane and zoom are applied last. A file the bash version wrote restores, and the file format and its schema version are unchanged.
 
-**Timed save.** `apply` starts one daemon per server. It claims the ticker, skips its first tick, then runs `auto` every 60 seconds, and it ends when another process claims the ticker or the server is gone. The interval `0` starts none.
+**Timed save.** `apply` starts one daemon per server. It claims the ticker, skips its first tick, then every `@persist_revamped_watch` seconds compares the sessions, windows, panes, folders and programs with the last check and saves when they differ, and runs `auto` once a minute. It ends when another process claims the ticker or the server is gone. With the interval and the watch both `0` it does not start. One check costs about 34 ms of processor time on a Mac with 10 windows and 19 panes, so the default of 10 seconds uses about 0.3 percent of one core.
 
 **Several servers.** Only the default socket saves at the top of the save folder. A server started with `-L name` saves under `servers/name/`, and one started with `-S path` under a folder named from that path.
 

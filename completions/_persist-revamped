@@ -9,6 +9,10 @@ _persist_revamped() {
     'merge:restore one session when it is missing'
     'slots:print the saved slot names'
     'pick:pick a slot and restore it'
+    'history:list the saves in the history, newest first'
+    'rewind:restore a history save, or one session of it'
+    'closed:list closed windows and panes, newest first'
+    'reopen:put a closed window or pane back'
     'preview:print the header and counts of a save'
     'verify:check a save'
     'auto:save when the interval has passed'
@@ -34,6 +38,7 @@ _persist_revamped() {
     '--vim-sessions[start vim with Session.vim]:value:(on off)' \
     '--boot[keep the login agent installed]:value:(on off)' \
     '--interval[minutes between two timed saves]:value:' \
+    '--watch[seconds between two checks for a change]:value:' \
     '--dir[the save folder]:value:' \
     '--halt-file[file that stops restore]:value:' \
     '--processes[programs to start again]:value:' \
@@ -41,6 +46,7 @@ _persist_revamped() {
     '--redact[programs whose panes are never captured]:value:' \
     '--backups[saves kept in the history of a slot]:value:' \
     '--event-debounce[seconds between two event saves]:value:' \
+    '--loss-grace[seconds a loss lasts before a timed save keeps it]:value:' \
     '--pre-save-hook[command before a save]:value:' \
     '--post-save-hook[command after a save]:value:' \
     '--pre-restore-hook[command before a restore]:value:' \

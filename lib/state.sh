@@ -4,6 +4,7 @@
 PERSIST_REVAMPED_STATE_LOADED=1
 
 PERSIST_REVAMPED_SETTINGS='interval	15
+watch	10
 dir
 scope_socket	on
 halt_file
@@ -16,6 +17,7 @@ ai_resume	on
 redact
 backups	5
 event_debounce	0
+loss_grace	15
 pre_save_hook
 post_save_hook
 pre_restore_hook
@@ -29,9 +31,10 @@ boot_label	tmux-persist-revamped
 save_key	C-s
 restore_key	C-r
 pick_key'
-PERSIST_REVAMPED_NAMES='interval dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args ai_resume redact backups event_debounce pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label save_key restore_key pick_key'
-PERSIST_REVAMPED_CARRIED='interval dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args ai_resume redact backups event_debounce pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label'
+PERSIST_REVAMPED_NAMES='interval watch dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args ai_resume redact backups event_debounce loss_grace pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label save_key restore_key pick_key'
+PERSIST_REVAMPED_CARRIED='interval watch dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args ai_resume redact backups event_debounce loss_grace pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label'
 PERSIST_REVAMPED_KINDS='interval	number
+watch	number
 scope_socket	on off
 restore_on_start	on off
 boot_grace	number
@@ -40,6 +43,7 @@ capture_args	on off
 ai_resume	on off
 backups	number
 event_debounce	number
+loss_grace	number
 rewrite_home	on off
 vim_sessions	on off
 stale_secs	number
@@ -55,12 +59,16 @@ PERSIST_REVAMPED_OPT_LAST_TS='@persist_revamped_last_ts'
 PERSIST_REVAMPED_OPT_BOOT_TS='@persist_revamped_boot_ts'
 PERSIST_REVAMPED_OPT_BOOTED='@persist_revamped_booted'
 PERSIST_REVAMPED_OPT_EVENT_TS='@persist_revamped_event_ts'
+PERSIST_REVAMPED_OPT_LOSS_TS='@persist_revamped_loss_ts'
+PERSIST_REVAMPED_OPT_LOSS_SUM='@persist_revamped_loss_sum'
 PERSIST_REVAMPED_TICKER='persist_revamped_save'
 PERSIST_REVAMPED_OUT=''
 PERSIST_REVAMPED_SKIPPED=''
 PERSIST_REVAMPED_KEYS=''
 PERSIST_REVAMPED_TMP_SAVE=''
 PERSIST_REVAMPED_TMP_WORK=''
+PERSIST_REVAMPED_TMP_LIVE=''
+PERSIST_REVAMPED_TMP_ITEM=''
 PERSIST_REVAMPED_TMP_PAINT=''
 PERSIST_REVAMPED_LOCK_HELD=''
 PERSIST_REVAMPED_TICKED=''
@@ -80,6 +88,14 @@ PERSIST_REVAMPED_V_CAPTURE_ARGS=''
 PERSIST_REVAMPED_V_AI=''
 PERSIST_REVAMPED_V_REDACT=''
 PERSIST_REVAMPED_V_FOREST=''
+PERSIST_REVAMPED_V_GUARD=''
+PERSIST_REVAMPED_HELD=''
+PERSIST_REVAMPED_V_WATCH=''
+PERSIST_REVAMPED_V_EVERY=1
+PERSIST_REVAMPED_V_TICKS=0
+PERSIST_REVAMPED_V_SEEN=''
+PERSIST_REVAMPED_V_HISTORY=''
+PERSIST_REVAMPED_V_BASE=''
 PERSIST_REVAMPED_R_PROCS=''
 PERSIST_REVAMPED_R_VIM=''
 PERSIST_REVAMPED_R_AI=''

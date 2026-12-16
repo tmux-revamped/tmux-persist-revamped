@@ -81,7 +81,7 @@ run-shell ~/.tmux/plugins/tmux-persist-revamped/persist-revamped.tmux
 
 ## 用法
 
-按 `prefix + C-s` 儲存，按 `prefix + C-r` 還原最近一次儲存。計時儲存在插件載入時啟動，每 15 分鐘執行一次。儲存會記錄每個工作階段、視窗和窗格：名稱、編號、版面配置、縮放、使用中的視窗和窗格、每個窗格的資料夾以及它執行的程式。還原會重建這棵樹，在儲存的資料夾中開啟每個窗格，並在程式位於重播清單時重新啟動它。
+按 `prefix + C-s` 儲存，按 `prefix + C-r` 還原最近一次儲存。插件載入時會啟動一個常駐程式，工作階段、視窗、窗格、資料夾或程式一有變化就在 10 秒內儲存，另外每 15 分鐘也儲存一次。儲存會記錄每個工作階段、視窗和窗格：名稱、編號、版面配置、縮放、使用中的視窗和窗格、每個窗格的資料夾以及它執行的程式。還原會重建這棵樹，在儲存的資料夾中開啟每個窗格，程式是檢視器或在你的清單中時重新啟動它；其他程式的指令行會輸入到提示符，由你決定是否執行。
 
 要在伺服器啟動時還原，並更頻密地儲存：
 
@@ -101,6 +101,10 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `merge session [slot]` | 只在沒有同名工作階段時還原該工作階段 |
 | `slots` | 列出命名槽位 |
 | `pick` | 用 gum 或 fzf 選擇槽位並還原 |
+| `history [slot]` | 按從新到舊列出最近儲存或某個槽位的歷史，附帶編號、距今時間和數量 |
+| `rewind ID [SESSION [NAME]]` | 還原歷史中的儲存 `ID`；提供 `SESSION` 時只還原該工作階段，提供 `NAME` 時使用該名稱 |
+| `closed` | 按從新到舊列出此伺服器中關閉的視窗和窗格，附帶距今時間和資料夾 |
+| `reopen [N]` | 把關閉的第 `N` 項放回：視窗回到原編號，窗格回到相鄰窗格旁，各自在原資料夾中。不提供 `N` 時進行選擇 |
 | `preview [slot]` | 輸出檔案、結構版本、來源主目錄以及視窗數和窗格數 |
 | `verify [slot]` | 檢查檔頭、記錄數和儲存的時間 |
 | `auto` | 距上次計時儲存超過間隔時儲存 |
@@ -121,9 +125,10 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | 選項 | 預設值 | 含義 |
 |:---|:---|:---|
 | `@persist_revamped_interval` | `15` | 計時儲存的間隔，單位為分鐘。`0` 關閉計時儲存 |
+| `@persist_revamped_watch` | `10` | 檢查工作階段、視窗或窗格的新增、關閉、移動、改名，以及資料夾或程式變化的間隔，單位為秒。發現變化即時儲存。`0` 關閉檢查 |
 | `@persist_revamped_dir` | 無 | 儲存資料夾，預設為 `$XDG_STATE_HOME/tmux/persist`。開頭的 `~` 會展開，`$HOME` 和 `$HOSTNAME` 也會 |
 | `@persist_revamped_scope_socket` | `on` | 讓預設通訊端以外的每個伺服器使用自己的資料夾 |
-| `@persist_revamped_processes` | 無 | 要重播的額外程式，加入內建清單中。每一項都是 shell 萬用字元 |
+| `@persist_revamped_processes` | 無 | 除內建檢視器外，用儲存的指令行重新啟動的程式。每一項都是 shell 萬用字元 |
 | `@persist_revamped_capture_panes` | `off` | `on` 儲存每個窗格的可見文字，並在還原時重新繪製 |
 | `@persist_revamped_capture_args` | `off` | `on` 儲存每個程式的完整指令列並重播。含有 shell 特殊字元或引號的指令列只重播程式名稱 |
 | `@persist_revamped_ai_resume` | `on` | `on` 還原窗格執行過的 AI 編程工作階段：Claude Code 按工作階段 ID，Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp 和 Aider 按最近的工作階段 |
@@ -134,8 +139,9 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_boot_command` | `new-session -d` | 登入代理程式傳給 tmux 的參數 |
 | `@persist_revamped_boot_label` | `tmux-persist-revamped` | launchd 標籤或 systemd 單元名稱 |
 | `@persist_revamped_boot_grace` | `60` | 啟動時還原之後，不進行計時儲存和事件儲存的秒數 |
-| `@persist_revamped_backups` | `5` | 每個槽位的歷史中保留的儲存數量，包括目前的一份。下限為 `1` |
+| `@persist_revamped_backups` | `5` | 每個槽位的歷史中保留的最新儲存數量，包括目前的一份；另外保留一天內每小時的最後一次儲存和一週內每天的最後一次儲存。下限為 `1` |
 | `@persist_revamped_event_debounce` | `0` | 秒數。大於 `0` 時，關閉工作階段或視窗最多每個週期儲存一次 |
+| `@persist_revamped_loss_grace` | `15` | 秒數。只減少視窗或窗格的定時儲存和事件儲存，要等這種狀態持續這麼久才寫入，所以關機過程不會覆蓋完整的儲存。`0` 即時儲存 |
 | `@persist_revamped_stale_secs` | `0` | `verify` 對早於此秒數的儲存發出警告。`0` 關閉檢查 |
 | `@persist_revamped_vim_sessions` | `off` | `on` 在窗格的資料夾中有 `Session.vim` 時，用 `-S` 重新開啟 vim、nvim、vi、gvim 或 mvim |
 | `@persist_revamped_rewrite_home` | `off` | `on` 把儲存的主目錄改寫為目前的主目錄，用於在電腦之間移動的儲存 |
@@ -147,7 +153,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_pre_restore_hook` | 無 | 每次還原之前執行的 shell 指令 |
 | `@persist_revamped_post_restore_hook` | 無 | 每次還原之後執行的 shell 指令 |
 
-重播清單是 `vi vim nvim emacs nano man less more tail top htop btop watch ssh mosh irssi weechat mutt claude codex`。執行其他程式的窗格會還原為位於正確資料夾的 shell。把 `@persist_revamped_enable_logging` 設為 `1` 會把錯誤寫入 `~/.tmux/persist-revamped-logs`。`@revamped_theme` 決定家族中所有工具的外觀。
+內建檢視器是 `vi vim nvim view gvim mvim emacs nano hx less more man tail top htop btop tig lazygit irssi weechat mutt claude codex`。檢視器會重新啟動，除非儲存的指令行帶有執行指令或寫入檔案的選項，例如 `vim -c`、`less -o` 或 `man -P`；這時指令行只輸入到提示符，不會執行。執行其他程式的窗格，包括 `ssh`、`mosh` 和 `watch`，會還原為位於正確資料夾的 shell，並把程式的指令行輸入到提示符，按 Enter 即可再次執行。把程式加入 `@persist_revamped_processes` 即可不經確認直接啟動。把 `@persist_revamped_enable_logging` 設為 `1` 會把錯誤寫入 `~/.tmux/persist-revamped-logs`。`@revamped_theme` 決定家族中所有工具的外觀。
 
 ## 快速鍵
 
@@ -165,11 +171,11 @@ set -g @persist_revamped_processes 'lazygit k9s'
 
 **儲存。** 儲存用 `list-windows -a` 和 `list-panes -a` 讀取伺服器，為每個視窗和窗格向暫存檔寫一條跳脫後的記錄，再以帶時間戳記的名稱移入 `history/`。槽位 `last.txt` 或 `slots/NAME.txt` 是指向最新檔案的連結。被中斷的儲存不會留下殘缺的檔案。
 
-**歷史。** 與上一次相同的儲存會被捨棄。超過 `@persist_revamped_backups` 的檔案會被刪除。沒有視窗的儲存絕不會取代有視窗的儲存，因為伺服器在啟動時和關閉最後一個工作階段時沒有工作階段。同一時間只執行一次儲存，由鎖檔保護，被終止的儲存最多佔用它兩分鐘。
+**歷史。** 與上一次相同的儲存會被捨棄。歷史保留最新的 `@persist_revamped_backups` 份儲存、一天內每小時的最後一份和一週內每天的最後一份，其餘刪除。`history` 列出它們，`rewind ID` 還原其中一份，或只還原其中一個工作階段，使用原名或另一個名稱。沒有視窗的儲存絕不會取代有視窗的儲存，因為伺服器在啟動時和關閉最後一個工作階段時沒有工作階段。只減少視窗或窗格的定時儲存和事件儲存，要等這種狀態持續 `@persist_revamped_loss_grace` 秒才寫入，因為關機會逐個關閉它們，不會持續那麼久；有任何增加的儲存會即時寫入，`save` 總是寫入。同一時間只執行一次儲存，由鎖檔保護，被終止的儲存最多佔用它兩分鐘。
 
-**還原。** 還原會重建每個工作階段，並把每個視窗放回儲存的編號；該編號已被佔用時放到空閒編號。每個視窗和窗格都在儲存的資料夾中建立。重播清單中的程式在窗格的 shell 啟動之後重新啟動。版面配置、使用中的視窗、使用中的窗格和縮放最後套用。bash 版本寫下的檔案可以還原，檔案格式和結構版本沒有變化。
+**還原。** 還原會重建每個工作階段，並把每個視窗放回儲存的編號；該編號已被佔用時放到空閒編號。每個視窗和窗格都在儲存的資料夾中建立。檢視器和你清單中的程式在窗格的 shell 啟動之後重新啟動；其他程式的指令行輸入時不按 Enter。版面配置、使用中的視窗、使用中的窗格和縮放最後套用。bash 版本寫下的檔案可以還原，檔案格式和結構版本沒有變化。
 
-**計時儲存。** `apply` 為每個伺服器啟動一個常駐程式。它佔用計時器，略過第一次觸發，然後每 60 秒執行一次 `auto`；當另一個行程佔用計時器或伺服器消失時結束。間隔為 `0` 時不啟動。
+**計時儲存。** `apply` 為每個伺服器啟動一個常駐程式。它佔用計時器，略過第一次觸發，然後每 `@persist_revamped_watch` 秒把工作階段、視窗、窗格、資料夾和程式與上一次檢查比較，有不同就儲存，並每分鐘執行一次 `auto`；當另一個行程佔用計時器或伺服器消失時結束。間隔和監察都為 `0` 時不啟動。在有 10 個視窗、19 個窗格的 Mac 上，一次檢查約用 34 ms 處理器時間，所以預設的 10 秒約佔一個核心的 0.3%。
 
 **多個伺服器。** 只有預設通訊端儲存在儲存資料夾的頂層。用 `-L name` 啟動的伺服器儲存在 `servers/name/` 下，用 `-S path` 啟動的儲存在以該路徑命名的資料夾下。
 

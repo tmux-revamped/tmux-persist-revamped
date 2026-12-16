@@ -21,7 +21,7 @@ _persist_revamped() {
     _persist_revamped_reply -W "on off" -- "${cur}" || :
     return
     ;;
-  --interval | --dir | --halt-file | --processes | --boot-grace | --redact | --backups | --event-debounce | --pre-save-hook | --post-save-hook | --pre-restore-hook | --post-restore-hook | --stale-secs | --boot-command | --boot-label)
+  --interval | --watch | --dir | --halt-file | --processes | --boot-grace | --redact | --backups | --event-debounce | --loss-grace | --pre-save-hook | --post-save-hook | --pre-restore-hook | --post-restore-hook | --stale-secs | --boot-command | --boot-label)
     return
     ;;
   *) ;;
@@ -41,7 +41,7 @@ _persist_revamped() {
   *) ;;
   esac
 
-  _persist_revamped_reply -W "apply save restore merge slots pick preview verify auto event daemon boot boot-install boot-uninstall boot-sync doctor version help --interval --dir --halt-file --processes --boot-grace --redact --backups --event-debounce --pre-save-hook --post-save-hook --pre-restore-hook --post-restore-hook --stale-secs --boot-command --boot-label --scope-socket --restore-on-start --capture-panes --capture-args --ai-resume --rewrite-home --vim-sessions --boot --theme" -- "${cur}" || :
+  _persist_revamped_reply -W "apply save restore merge slots pick history rewind closed reopen preview verify auto event daemon boot boot-install boot-uninstall boot-sync doctor version help --interval --watch --dir --halt-file --processes --boot-grace --redact --backups --event-debounce --loss-grace --pre-save-hook --post-save-hook --pre-restore-hook --post-restore-hook --stale-secs --boot-command --boot-label --scope-socket --restore-on-start --capture-panes --capture-args --ai-resume --rewrite-home --vim-sessions --boot --theme" -- "${cur}" || :
 }
 
 complete -F _persist_revamped persist-revamped

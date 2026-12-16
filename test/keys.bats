@@ -8,6 +8,7 @@ source "${BATS_TEST_DIRNAME:-.}/tmux_helpers.bash"
 setup() {
   persist_setup
   option interval 0
+  option watch 0
   build_layout
 }
 
@@ -292,7 +293,7 @@ copy_plugin() {
   [[ $((end - start)) -lt 20 ]]
 }
 
-@test "keys - the entry point is executable in git and starts no daemon with the interval off" {
+@test "keys - the entry point is executable in git and starts no daemon with the interval and the watch off" {
   # Arrange
   local mode
   local git_out

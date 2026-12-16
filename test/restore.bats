@@ -298,6 +298,47 @@ T=$'\t'
   wait_for pane_shows test:7 "man stand-in: []"
 }
 
+@test "restore - a viewer with an option that runs commands is typed at the prompt and not run" {
+  # Arrange
+  persist_stand_in vim 'echo "vim stand-in: $*"'
+  synth_save "window${T}test${T}7${T}w${T}1${T}${T}0" "pane${T}test${T}7${T}0${T}1${T}${WORK}${T}vim${T}${T}vim -c x notes.txt"
+
+  # Act
+  tool restore
+
+  # Assert
+  wait_for pane_shows test:7 '$ vim -c x notes.txt'
+  run tmux capture-pane -p -t test:7
+  [[ "${output}" != *"vim stand-in"* ]]
+}
+
+@test "restore - a program that is neither a viewer nor listed is typed at the prompt and not run" {
+  # Arrange
+  persist_stand_in ssh 'echo "ssh stand-in: $*"'
+  synth_save "window${T}test${T}7${T}w${T}1${T}${T}0" "window${T}test${T}8${T}x${T}1${T}${T}0" "pane${T}test${T}7${T}0${T}1${T}${WORK}${T}ssh${T}${T}ssh build-host" "pane${T}test${T}8${T}0${T}1${T}${WORK}${T}ssh${T}${T}"
+
+  # Act
+  tool restore
+
+  # Assert
+  wait_for pane_shows test:7 '$ ssh build-host'
+  wait_for pane_shows test:8 '$ ssh'
+  run tmux capture-pane -p -t test:7
+  [[ "${output}" != *"ssh stand-in"* ]]
+}
+
+@test "restore - a viewer with a safe line starts again" {
+  # Arrange
+  persist_stand_in less 'echo "less stand-in: $*"'
+  synth_save "window${T}test${T}7${T}w${T}1${T}${T}0" "pane${T}test${T}7${T}0${T}1${T}${WORK}${T}less${T}${T}less +F app.log"
+
+  # Act
+  tool restore
+
+  # Assert
+  wait_for pane_shows test:7 "less stand-in: +F app.log"
+}
+
 @test "restore - a pane capture is repainted before the program starts" {
   # Arrange
   synth_save "window${T}test${T}7${T}w${T}1${T}${T}0" "pane${T}test${T}7${T}0${T}1${T}${WORK}${T}sh${T}first line\\nsecond line${T}"

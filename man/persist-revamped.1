@@ -40,6 +40,33 @@ Print the names of the saved slots, one per line.
 .B pick
 Pick a slot with gum or fzf, and restore it.
 .TP
+.BR history " [" slot ]
+List the saves in the history of the last save, or of
+.IR slot ,
+newest first: the id, how long ago, and the counts of windows and panes.
+.TP
+.BI rewind " id"\fR\ [\fIsession\fR\ [\fIname\fR]]
+Restore history save
+.IR id .
+With
+.IR session ,
+restore only that session, under
+.I name
+when given. A name that is already open stops the rewind.
+.TP
+.B closed
+List the windows and panes closed in this server, newest first, from the
+history: the item number, window or pane, how long ago, the session and window,
+and the folder.
+.TP
+.BR reopen " [" N ]
+Put closed item
+.I N
+back: a window at its index, a pane beside its neighbour, each in its folder.
+Without
+.IR N ,
+pick one on a terminal.
+.TP
 .BR preview " [" slot ]
 Print the file, the schema, the home folder it came from and the counts of a
 save.
@@ -97,6 +124,10 @@ in tmux means its default.
 .BI \-\-interval " minutes"
 Minutes between two timed saves, 0 for none. Default 15.
 .TP
+.BI \-\-watch " seconds"
+Seconds between two checks of the sessions, windows, panes, folders and
+programs; a check that finds a change saves at once. 0 for none. Default 10.
+.TP
 .BI \-\-dir " path"
 The save folder. Default
 .IR $XDG_STATE_HOME/tmux/persist .
@@ -108,7 +139,10 @@ Keep a folder per tmux socket. Default on.
 While the file exists, no restore runs at start.
 .TP
 .BI \-\-processes " list"
-Programs to start again after a restore, added to the defaults.
+Programs to start again with their saved line after a restore, beside the
+built-in viewers: vi vim nvim view gvim mvim emacs nano hx less more man tail top htop btop tig lazygit irssi weechat mutt claude codex.
+A viewer whose line holds an option that runs a command or writes a file,
+and any other program, has its line typed at the prompt without Enter.
 .TP
 .BI \-\-restore\-on\-start " on|off"
 Restore once when the server starts. Default off.
@@ -129,10 +163,16 @@ Resume the AI tool a pane ran. Default on.
 Programs whose panes are never captured, added to the defaults.
 .TP
 .BI \-\-backups " count"
-Saves kept in the history of a slot. Default 5.
+Newest saves kept in the history of a slot, beside the last save of each hour
+for a day and of each day for a week. Default 5.
 .TP
 .BI \-\-event\-debounce " seconds"
 Seconds between two event saves, 0 for none. Default 0.
+.TP
+.BI \-\-loss\-grace " seconds"
+Seconds a save that only removes windows or panes waits before a timed or
+event save keeps it, so a shutdown never replaces a full save. 0 keeps it at
+once. Default 15.
 .TP
 .BI \-\-pre\-save\-hook " command"
 .TQ

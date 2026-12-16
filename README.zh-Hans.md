@@ -81,7 +81,7 @@ run-shell ~/.tmux/plugins/tmux-persist-revamped/persist-revamped.tmux
 
 ## 用法
 
-按 `prefix + C-s` 保存，按 `prefix + C-r` 恢复最近一次保存。定时保存在插件加载时启动，每 15 分钟运行一次。保存会记录每个会话、窗口和窗格：名称、序号、布局、缩放、活动窗口和窗格、每个窗格的文件夹以及它运行的程序。恢复会重建这棵树，在保存的文件夹中打开每个窗格，并在程序位于重放列表时重新启动它。
+按 `prefix + C-s` 保存，按 `prefix + C-r` 恢复最近一次保存。插件加载时会启动一个守护进程，会话、窗口、窗格、文件夹或程序一有变化就在 10 秒内保存，另外每 15 分钟也保存一次。保存会记录每个会话、窗口和窗格：名称、序号、布局、缩放、活动窗口和窗格、每个窗格的文件夹以及它运行的程序。恢复会重建这棵树，在保存的文件夹中打开每个窗格，程序是查看器或在你的列表中时重新启动它；其他程序的命令行会输入到提示符，由你决定是否运行。
 
 要在服务器启动时恢复，并更频繁地保存：
 
@@ -101,6 +101,10 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `merge session [slot]` | 仅在没有同名会话时恢复该会话 |
 | `slots` | 列出命名槽位 |
 | `pick` | 用 gum 或 fzf 选择槽位并恢复 |
+| `history [slot]` | 按从新到旧列出最近保存或某个槽位的历史，附带编号、距今时间和数量 |
+| `rewind ID [SESSION [NAME]]` | 恢复历史中的保存 `ID`；给出 `SESSION` 时只恢复该会话，给出 `NAME` 时使用该名字 |
+| `closed` | 按从新到旧列出此服务器中关闭的窗口和窗格，附带距今时间和文件夹 |
+| `reopen [N]` | 把关闭的第 `N` 项放回：窗口回到原序号，窗格回到相邻窗格旁，各自在原文件夹中。不给 `N` 时进行选择 |
 | `preview [slot]` | 输出文件、模式、来源主目录以及窗口数和窗格数 |
 | `verify [slot]` | 检查文件头、记录数和保存的时间 |
 | `auto` | 距上次定时保存超过间隔时保存 |
@@ -121,9 +125,10 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | 选项 | 默认值 | 含义 |
 |:---|:---|:---|
 | `@persist_revamped_interval` | `15` | 定时保存的间隔，单位为分钟。`0` 关闭定时保存 |
+| `@persist_revamped_watch` | `10` | 检查会话、窗口或窗格的新增、关闭、移动、改名，以及文件夹或程序变化的间隔，单位为秒。发现变化立即保存。`0` 关闭检查 |
 | `@persist_revamped_dir` | 无 | 保存文件夹，默认为 `$XDG_STATE_HOME/tmux/persist`。开头的 `~` 会展开，`$HOME` 和 `$HOSTNAME` 也会 |
 | `@persist_revamped_scope_socket` | `on` | 让默认套接字以外的每个服务器使用自己的文件夹 |
-| `@persist_revamped_processes` | 无 | 要重放的额外程序，添加到内置列表中。每一项都是 shell 通配符 |
+| `@persist_revamped_processes` | 无 | 除内置查看器外，用保存的命令行重新启动的程序。每一项都是 shell 通配符 |
 | `@persist_revamped_capture_panes` | `off` | `on` 保存每个窗格的可见文本，并在恢复时重新绘制 |
 | `@persist_revamped_capture_args` | `off` | `on` 保存每个程序的完整命令行并重放。含有 shell 元字符或引号的命令行只重放程序名 |
 | `@persist_revamped_ai_resume` | `on` | `on` 恢复窗格运行过的 AI 编程会话：Claude Code 按会话 ID，Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp 和 Aider 按最近的会话 |
@@ -134,8 +139,9 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_boot_command` | `new-session -d` | 登录代理传给 tmux 的参数 |
 | `@persist_revamped_boot_label` | `tmux-persist-revamped` | launchd 标签或 systemd 单元名称 |
 | `@persist_revamped_boot_grace` | `60` | 启动时恢复之后，不进行定时保存和事件保存的秒数 |
-| `@persist_revamped_backups` | `5` | 每个槽位的历史中保留的保存数量，包括当前的一份。下限为 `1` |
+| `@persist_revamped_backups` | `5` | 每个槽位的历史中保留的最新保存数量，包括当前的一份；另外保留一天内每小时的最后一次保存和一周内每天的最后一次保存。下限为 `1` |
 | `@persist_revamped_event_debounce` | `0` | 秒数。大于 `0` 时，关闭会话或窗口最多每个周期保存一次 |
+| `@persist_revamped_loss_grace` | `15` | 秒数。只减少窗口或窗格的定时保存和事件保存，要等这种状态持续这么久才写入，所以关机过程不会覆盖完整的保存。`0` 立即保存 |
 | `@persist_revamped_stale_secs` | `0` | `verify` 对早于此秒数的保存给出警告。`0` 关闭检查 |
 | `@persist_revamped_vim_sessions` | `off` | `on` 在窗格的文件夹中有 `Session.vim` 时，用 `-S` 重新打开 vim、nvim、vi、gvim 或 mvim |
 | `@persist_revamped_rewrite_home` | `off` | `on` 把保存的主目录改写为当前主目录，用于在机器之间移动的保存 |
@@ -147,7 +153,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_pre_restore_hook` | 无 | 每次恢复之前运行的 shell 命令 |
 | `@persist_revamped_post_restore_hook` | 无 | 每次恢复之后运行的 shell 命令 |
 
-重放列表是 `vi vim nvim emacs nano man less more tail top htop btop watch ssh mosh irssi weechat mutt claude codex`。运行其他程序的窗格会恢复为位于正确文件夹的 shell。把 `@persist_revamped_enable_logging` 设为 `1` 会把错误写入 `~/.tmux/persist-revamped-logs`。`@revamped_theme` 决定家族中所有工具的外观。
+内置查看器是 `vi vim nvim view gvim mvim emacs nano hx less more man tail top htop btop tig lazygit irssi weechat mutt claude codex`。查看器会重新启动，除非保存的命令行带有运行命令或写入文件的选项，例如 `vim -c`、`less -o` 或 `man -P`；这时命令行只输入到提示符，不会运行。运行其他程序的窗格，包括 `ssh`、`mosh` 和 `watch`，会恢复为位于正确文件夹的 shell，并把程序的命令行输入到提示符，按 Enter 即可再次运行。把程序加入 `@persist_revamped_processes` 即可不经确认直接启动。把 `@persist_revamped_enable_logging` 设为 `1` 会把错误写入 `~/.tmux/persist-revamped-logs`。`@revamped_theme` 决定家族中所有工具的外观。
 
 ## 快捷键
 
@@ -165,11 +171,11 @@ set -g @persist_revamped_processes 'lazygit k9s'
 
 **保存。** 保存用 `list-windows -a` 和 `list-panes -a` 读取服务器，为每个窗口和窗格向临时文件写一条转义后的记录，再以带时间戳的名称移入 `history/`。槽位 `last.txt` 或 `slots/NAME.txt` 是指向最新文件的链接。被中断的保存不会留下残缺的文件。
 
-**历史。** 与上一次相同的保存会被丢弃。超过 `@persist_revamped_backups` 的文件会被删除。没有窗口的保存绝不会替换有窗口的保存，因为服务器在启动时和关闭最后一个会话时没有会话。同一时间只运行一次保存，由锁文件保护，被终止的保存最多占用它两分钟。
+**历史。** 与上一次相同的保存会被丢弃。历史保留最新的 `@persist_revamped_backups` 份保存、一天内每小时的最后一份和一周内每天的最后一份，其余删除。`history` 列出它们，`rewind ID` 恢复其中一份，或只恢复其中一个会话，使用原名或另一个名字。没有窗口的保存绝不会替换有窗口的保存，因为服务器在启动时和关闭最后一个会话时没有会话。只减少窗口或窗格的定时保存和事件保存，要等这种状态持续 `@persist_revamped_loss_grace` 秒才写入，因为关机会逐个关闭它们，不会持续那么久；有任何增加的保存会立即写入，`save` 总是写入。同一时间只运行一次保存，由锁文件保护，被终止的保存最多占用它两分钟。
 
-**恢复。** 恢复会重建每个会话，并把每个窗口放回保存的序号；该序号已被占用时放到空闲序号。每个窗口和窗格都在保存的文件夹中创建。重放列表中的程序在窗格的 shell 启动之后重新启动。布局、活动窗口、活动窗格和缩放最后应用。bash 版本写下的文件可以恢复，文件格式和模式版本没有变化。
+**恢复。** 恢复会重建每个会话，并把每个窗口放回保存的序号；该序号已被占用时放到空闲序号。每个窗口和窗格都在保存的文件夹中创建。查看器和你列表中的程序在窗格的 shell 启动之后重新启动；其他程序的命令行输入时不按 Enter。布局、活动窗口、活动窗格和缩放最后应用。bash 版本写下的文件可以恢复，文件格式和模式版本没有变化。
 
-**定时保存。** `apply` 为每个服务器启动一个守护进程。它占用定时器，跳过第一次触发，然后每 60 秒运行一次 `auto`；当另一个进程占用定时器或服务器消失时结束。间隔为 `0` 时不启动。
+**定时保存。** `apply` 为每个服务器启动一个守护进程。它占用定时器，跳过第一次触发，然后每 `@persist_revamped_watch` 秒把会话、窗口、窗格、文件夹和程序与上一次检查比较，有不同就保存，并每分钟运行一次 `auto`；当另一个进程占用定时器或服务器消失时结束。间隔和监视都为 `0` 时不启动。在有 10 个窗口、19 个窗格的 Mac 上，一次检查约用 34 ms 处理器时间，所以默认的 10 秒约占一个核心的 0.3%。
 
 **多个服务器。** 只有默认套接字保存在保存文件夹的顶层。用 `-L name` 启动的服务器保存在 `servers/name/` 下，用 `-S path` 启动的保存在以该路径命名的文件夹下。
 

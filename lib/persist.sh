@@ -280,6 +280,53 @@ persist_replacement_allowed() {
   return 0
 }
 
+persist_record_keys() {
+  awk -F '\t' '
+    $1 == "window" { print "w\t" $2 "\t" $3 }
+    $1 == "pane" { print "p\t" $2 "\t" $3 "\t" $4 }
+  ' "$1"
+}
+
+persist_missing() {
+  awk '
+    $0 == "--" { old = 1; next }
+    !old { have[$0] = 1; next }
+    $0 != "" && !($0 in have) { found = 1 }
+    END { print found + 0 }
+  '
+}
+
+persist_loses() {
+  [ -f "$1" ] || return 1
+  persist_loses_old=$(persist_record_keys "$1") || return 1
+  persist_loses_new=$(persist_record_keys "$2") || return 1
+  persist_loses_gone=$(printf '%s\n--\n%s\n' "${persist_loses_new}" "${persist_loses_old}" | persist_missing) || return 1
+  [ "${persist_loses_gone}" = 1 ]
+}
+
+persist_hold_loss() {
+  [ "${PERSIST_REVAMPED_V_GUARD}" = on ] || return 1
+  if ! persist_loses "$1" "$2"; then
+    revamped_tmux_set "${PERSIST_REVAMPED_OPT_LOSS_SUM}" "" || :
+    return 1
+  fi
+  persist_opt loss_grace
+  persist_hold_loss_grace="${PERSIST_REVAMPED_OUT}"
+  persist_positive "${persist_hold_loss_grace}" || return 1
+  persist_hold_loss_keys=$(persist_record_keys "$2") || return 1
+  persist_hold_loss_sum=$(printf '%s\n' "${persist_hold_loss_keys}" | cksum) || return 1
+  persist_now
+  persist_hold_loss_now="${PERSIST_REVAMPED_OUT}"
+  persist_hold_loss_pending=$(revamped_tmux_get "${PERSIST_REVAMPED_OPT_LOSS_SUM}") || persist_hold_loss_pending=""
+  if [ "${persist_hold_loss_sum}" != "${persist_hold_loss_pending}" ]; then
+    revamped_tmux_set "${PERSIST_REVAMPED_OPT_LOSS_SUM}" "${persist_hold_loss_sum}" || :
+    revamped_tmux_set "${PERSIST_REVAMPED_OPT_LOSS_TS}" "${persist_hold_loss_now}" || :
+    return 0
+  fi
+  persist_state "${PERSIST_REVAMPED_OPT_LOSS_TS}" 0
+  [ $((persist_hold_loss_now - PERSIST_REVAMPED_OUT)) -lt "${persist_hold_loss_grace}" ]
+}
+
 persist_lock_acquire() {
   (
     set -C
@@ -302,8 +349,12 @@ persist_lock_release() {
 persist_cleanup() {
   [ -z "${PERSIST_REVAMPED_TMP_SAVE}" ] || rm -f "${PERSIST_REVAMPED_TMP_SAVE}" || return
   [ -z "${PERSIST_REVAMPED_TMP_WORK}" ] || rm -f "${PERSIST_REVAMPED_TMP_WORK}" || return
+  [ -z "${PERSIST_REVAMPED_TMP_LIVE}" ] || rm -f "${PERSIST_REVAMPED_TMP_LIVE}" || return
+  [ -z "${PERSIST_REVAMPED_TMP_ITEM}" ] || rm -f "${PERSIST_REVAMPED_TMP_ITEM}" || return
   PERSIST_REVAMPED_TMP_SAVE=""
   PERSIST_REVAMPED_TMP_WORK=""
+  PERSIST_REVAMPED_TMP_LIVE=""
+  PERSIST_REVAMPED_TMP_ITEM=""
   persist_drop_paint || return
   persist_lock_release
 }
@@ -329,21 +380,32 @@ persist_adopt() {
   ln -sfn "history/${PERSIST_REVAMPED_OUT}" "$1" 2>/dev/null || :
 }
 
-persist_rotate_names() {
-  for persist_rotate_names_file in "$1/$2-"*.txt; do
-    [ -e "${persist_rotate_names_file}" ] || continue
-    persist_rotate_names_stamp="${persist_rotate_names_file##*/}"
-    persist_rotate_names_stamp="${persist_rotate_names_stamp#"$2-"}"
-    persist_rotate_names_stamp="${persist_rotate_names_stamp%.txt}"
-    persist_is_number "${persist_rotate_names_stamp}" || continue
-    printf '%s\n' "${persist_rotate_names_file##*/}"
+persist_rotate_stamps() {
+  for persist_rotate_stamps_file in "$1/$2-"*.txt; do
+    [ -e "${persist_rotate_stamps_file}" ] || continue
+    persist_rotate_stamps_stamp="${persist_rotate_stamps_file##*/}"
+    persist_rotate_stamps_stamp="${persist_rotate_stamps_stamp#"$2-"}"
+    persist_rotate_stamps_stamp="${persist_rotate_stamps_stamp%.txt}"
+    persist_is_number "${persist_rotate_stamps_stamp}" || continue
+    printf '%s %s\n' "${persist_rotate_stamps_stamp}" "${persist_rotate_stamps_file##*/}"
   done
 }
 
+persist_rotate_names() {
+  persist_rotate_names_list=$(persist_rotate_stamps "$1" "$2") || return
+  [ -n "${persist_rotate_names_list}" ] || return 0
+  persist_rotate_names_list=$(printf '%s\n' "${persist_rotate_names_list}" | sort "$3") || return
+  printf '%s\n' "${persist_rotate_names_list}" | cut -d ' ' -f 2
+}
+
 persist_rotate_trim() {
-  awk -v keep="$1" '
-    { names[NR] = $0 }
-    END { for (i = 1; i <= NR - keep; i++) { print names[i] } }
+  awk -v keep="$1" -v now="$2" -v prefix="$3-" '
+    { stamp = substr($0, length(prefix) + 1); sub(/[.]txt$/, "", stamp); age = now - stamp; tier = "" }
+    age < 86400 { tier = "h" int(stamp / 3600) }
+    age >= 86400 && age < 604800 { tier = "d" int(stamp / 86400) }
+    NR <= keep { held[tier] = 1; next }
+    tier != "" && !(tier in held) { held[tier] = 1; next }
+    { print }
   '
 }
 
@@ -354,9 +416,9 @@ persist_rotate() {
   [ "${persist_rotate_keep}" -ge 1 ] || persist_rotate_keep=1
   persist_rotate_base="${1##*/}"
   persist_rotate_base="${persist_rotate_base%.txt}"
-  persist_rotate_list=$(persist_rotate_names "${1%/*}/history" "${persist_rotate_base}") || persist_rotate_list=""
-  persist_rotate_sorted=$(printf '%s' "${persist_rotate_list}" | sort) || persist_rotate_sorted=""
-  persist_rotate_victims=$(printf '%s' "${persist_rotate_sorted}" | persist_rotate_trim "${persist_rotate_keep}") || persist_rotate_victims=""
+  persist_rotate_sorted=$(persist_rotate_names "${1%/*}/history" "${persist_rotate_base}" -rn) || persist_rotate_sorted=""
+  persist_now
+  persist_rotate_victims=$(printf '%s' "${persist_rotate_sorted}" | persist_rotate_trim "${persist_rotate_keep}" "${PERSIST_REVAMPED_OUT}" "${persist_rotate_base}") || persist_rotate_victims=""
   while IFS= read -r persist_rotate_victim; do
     [ -z "${persist_rotate_victim}" ] || rm -f "${1%/*}/history/${persist_rotate_victim}"
   done <<EOT
@@ -378,6 +440,10 @@ persist_write() {
   PERSIST_REVAMPED_TMP_SAVE=$(mktemp "${1%/*}/.save.XXXXXX" 2>/dev/null) || persist_save_failed "mktemp in ${1%/*} failed" || return
   persist_dump >"${PERSIST_REVAMPED_TMP_SAVE}" 2>/dev/null || persist_save_failed "dump failed" || return
   persist_replacement_allowed "${PERSIST_REVAMPED_TMP_SAVE}" "$1" || persist_save_failed "refused an empty dump over $1" || return
+  if persist_hold_loss "$1" "${PERSIST_REVAMPED_TMP_SAVE}"; then
+    PERSIST_REVAMPED_HELD=1
+    return 0
+  fi
   persist_adopt "$1"
   mkdir -p "${1%/*}/history" 2>/dev/null
   persist_now
@@ -435,8 +501,9 @@ persist_auto() {
   persist_state "${PERSIST_REVAMPED_OPT_LAST_TS}" 0 || return
   [ $((persist_auto_now - PERSIST_REVAMPED_OUT)) -ge $((persist_auto_interval * 60)) ] || return 0
   persist_auto_status=0
-  persist_save "" || persist_auto_status=$?
+  persist_guarded_save || persist_auto_status=$?
   [ "${persist_auto_status}" -eq 0 ] || return 0
+  [ -z "${PERSIST_REVAMPED_HELD}" ] || return 0
   revamped_tmux_set "${PERSIST_REVAMPED_OPT_LAST_TS}" "${persist_auto_now}"
 }
 
@@ -450,19 +517,58 @@ persist_event() {
   persist_state "${PERSIST_REVAMPED_OPT_EVENT_TS}" 0 || return
   [ $((persist_event_now - PERSIST_REVAMPED_OUT)) -ge "${persist_event_debounce}" ] || return 0
   revamped_tmux_set "${PERSIST_REVAMPED_OPT_EVENT_TS}" "${persist_event_now}" || return
-  persist_save ""
+  persist_guarded_save
+}
+
+persist_guarded_save() {
+  PERSIST_REVAMPED_V_GUARD=on
+  PERSIST_REVAMPED_HELD=""
+  persist_guarded_save_status=0
+  persist_save "" || persist_guarded_save_status=$?
+  PERSIST_REVAMPED_V_GUARD=""
+  return "${persist_guarded_save_status}"
+}
+
+persist_fingerprint() {
+  PERSIST_REVAMPED_OUT=$(tmux list-panes -a -F "#{session_name}${PERSIST_REVAMPED_US}#{window_index}${PERSIST_REVAMPED_US}#{window_name}${PERSIST_REVAMPED_US}#{window_layout}${PERSIST_REVAMPED_US}#{pane_index}${PERSIST_REVAMPED_US}#{pane_current_path}${PERSIST_REVAMPED_US}#{pane_current_command}" 2>/dev/null) || PERSIST_REVAMPED_OUT=""
+}
+
+persist_watch_tick() {
+  persist_fingerprint
+  [ -n "${PERSIST_REVAMPED_OUT}" ] || return 0
+  [ "${PERSIST_REVAMPED_OUT}" != "${PERSIST_REVAMPED_V_SEEN}" ] || return 0
+  persist_watch_tick_print="${PERSIST_REVAMPED_OUT}"
+  persist_now
+  persist_in_grace "${PERSIST_REVAMPED_OUT}" && return 0
+  persist_guarded_save || return 0
+  [ -z "${PERSIST_REVAMPED_HELD}" ] || return 0
+  PERSIST_REVAMPED_V_SEEN="${persist_watch_tick_print}"
 }
 
 persist_tick() {
   if [ -z "${PERSIST_REVAMPED_TICKED}" ]; then
     PERSIST_REVAMPED_TICKED=1
+    persist_fingerprint
+    PERSIST_REVAMPED_V_SEEN="${PERSIST_REVAMPED_OUT}"
     return 0
   fi
-  persist_auto || :
+  [ "${PERSIST_REVAMPED_V_WATCH}" != on ] || persist_watch_tick
+  if [ $((PERSIST_REVAMPED_V_TICKS % PERSIST_REVAMPED_V_EVERY)) -eq 0 ]; then
+    persist_auto || :
+  fi
+  PERSIST_REVAMPED_V_TICKS=$((PERSIST_REVAMPED_V_TICKS + 1))
 }
 
 persist_daemon() {
-  revamped_ticker_run "${PERSIST_REVAMPED_TICKER}" persist_tick "$$" "${PERSIST_REVAMPED_TICK_SECONDS}"
+  persist_daemon_tick="${PERSIST_REVAMPED_TICK_SECONDS}"
+  persist_opt watch
+  if persist_positive "${PERSIST_REVAMPED_OUT}"; then
+    persist_daemon_tick="${PERSIST_REVAMPED_OUT}"
+    PERSIST_REVAMPED_V_WATCH=on
+  fi
+  PERSIST_REVAMPED_V_EVERY=$((PERSIST_REVAMPED_TICK_SECONDS / persist_daemon_tick))
+  [ "${PERSIST_REVAMPED_V_EVERY}" -ge 1 ] || PERSIST_REVAMPED_V_EVERY=1
+  revamped_ticker_run "${PERSIST_REVAMPED_TICKER}" persist_tick "$$" "${persist_daemon_tick}"
 }
 
 persist_slots() {

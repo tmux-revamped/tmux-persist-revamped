@@ -9,6 +9,11 @@ usage:
                                     restore one session when it is missing
   persist-revamped slots            print the saved slot names
   persist-revamped pick             pick a slot and restore it
+  persist-revamped history [slot]   list the saves in the history, newest first
+  persist-revamped rewind ID [SESSION [NAME]]
+                                    restore history save ID, or one session of it
+  persist-revamped closed           list closed windows and panes, newest first
+  persist-revamped reopen [N]       put closed item N back, or pick one
   persist-revamped preview [SLOT]   print the header and counts of a save
   persist-revamped verify [SLOT]    check a save, exit 1 on a problem
   persist-revamped auto             save when the interval has passed
@@ -24,18 +29,20 @@ usage:
 
 options:
   --interval MINUTES          minutes between two timed saves, 0 for none
+  --watch SECONDS             seconds between two checks for a change, 0 for none
   --dir PATH                  the save folder
   --scope-socket on|off       keep a separate folder per tmux socket
   --halt-file PATH            while it exists, no restore runs at start
-  --processes LIST            programs to start again, added to the defaults
+  --processes LIST            programs to start again, beside the viewers
   --restore-on-start on|off   restore once when the server starts
   --boot-grace SECONDS        seconds after a restore with no timed save
   --capture-panes on|off      save what each pane shows
   --capture-args on|off       save the full command line of a program
   --ai-resume on|off          resume the AI tool a pane ran
   --redact LIST               programs whose panes are never captured
-  --backups COUNT             saves kept in the history of a slot
+  --backups COUNT             newest saves kept in the history of a slot
   --event-debounce SECONDS    seconds between two event saves, 0 for none
+  --loss-grace SECONDS        seconds a loss lasts before a timed save keeps it
   --pre-save-hook COMMAND     run before a save
   --post-save-hook COMMAND    run after a save
   --pre-restore-hook COMMAND  run before a restore
@@ -66,6 +73,7 @@ tmux options:
   @persist_revamped_restore_key        key that restores (default C-r)
   @persist_revamped_pick_key           key of the slot picker (default none)
   @persist_revamped_interval           minutes between saves (default 15)
+  @persist_revamped_watch              seconds between change checks (default 10)
   @persist_revamped_dir                the save folder (default none)
   @persist_revamped_scope_socket       per socket folders (default on)
   @persist_revamped_halt_file          file that stops restore (default none)
@@ -76,8 +84,9 @@ tmux options:
   @persist_revamped_capture_args       save command lines (default off)
   @persist_revamped_ai_resume          resume AI tools (default on)
   @persist_revamped_redact             never capture these (default none)
-  @persist_revamped_backups            history kept (default 5)
+  @persist_revamped_backups            newest saves kept (default 5)
   @persist_revamped_event_debounce     event save gap (default 0)
+  @persist_revamped_loss_grace         wait before saving a loss (default 15)
   @persist_revamped_pre_save_hook      command before a save (default none)
   @persist_revamped_post_save_hook     command after a save (default none)
   @persist_revamped_pre_restore_hook   command before a restore (default none)

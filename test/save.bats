@@ -16,6 +16,12 @@ teardown() {
   persist_teardown
 }
 
+saved_windows() {
+  local dir
+  dir=$(save_dir)
+  grep -c $'^window\t' "${dir}/last.txt"
+}
+
 history_count() {
   local files=("$(save_dir)/history/last-"*.txt)
   [[ -e "${files[0]}" ]] || {
@@ -523,6 +529,95 @@ pane_runs() {
   [[ "${actual}" == 2 ]]
   actual="$(held last_ts)"
   [[ "${actual}" == 100100 ]]
+}
+
+@test "save - auto holds a save that only loses windows until the loss has lasted the grace" {
+  # Arrange
+  option interval 1
+  tmux new-window -d -n one
+  tmux new-window -d -n two
+  PERSIST_TEST_NOW=100000 tool auto
+  tmux kill-window -t test:one
+  tmux kill-window -t test:two
+
+  # Act
+  PERSIST_TEST_NOW=100100 tool auto
+  local during
+  during=$(saved_windows)
+  PERSIST_TEST_NOW=100110 tool auto
+  local still
+  still=$(saved_windows)
+  PERSIST_TEST_NOW=100115 tool auto
+
+  # Assert
+  [[ "${during}" == 3 ]]
+  [[ "${still}" == 3 ]]
+  actual="$(saved_windows)"
+  [[ "${actual}" == 1 ]]
+  actual="$(held last_ts)"
+  [[ "${actual}" == 100115 ]]
+}
+
+@test "save - a loss that changes shape starts the grace again" {
+  # Arrange
+  option interval 1
+  tmux new-window -d -n one
+  tmux new-window -d -n two
+  PERSIST_TEST_NOW=100000 tool auto
+  tmux kill-window -t test:one
+  PERSIST_TEST_NOW=100100 tool auto
+  tmux kill-window -t test:two
+
+  # Act
+  PERSIST_TEST_NOW=100115 tool auto
+
+  # Assert
+  actual="$(saved_windows)"
+  [[ "${actual}" == 3 ]]
+  actual="$(held loss_ts)"
+  [[ "${actual}" == 100115 ]]
+}
+
+@test "save - the save command and a zero grace write a loss at once" {
+  # Arrange
+  tmux new-window -d -n one
+  tool save
+  tmux kill-window -t test:one
+
+  # Act
+  tool save
+  local saved
+  saved=$(saved_windows)
+  tmux new-window -d -n two
+  PERSIST_TEST_NOW=100000 tool save
+  tmux kill-window -t test:two
+  option interval 1
+  option loss_grace 0
+  PERSIST_TEST_NOW=200000 tool auto
+
+  # Assert
+  [[ "${saved}" == 1 ]]
+  actual="$(saved_windows)"
+  [[ "${actual}" == 1 ]]
+}
+
+@test "save - a save that only gains is written at once and clears a pending loss" {
+  # Arrange
+  option interval 1
+  tmux new-window -d -n one
+  PERSIST_TEST_NOW=100000 tool auto
+  tmux kill-window -t test:one
+  PERSIST_TEST_NOW=100100 tool auto
+  tmux new-window -d -n one
+
+  # Act
+  PERSIST_TEST_NOW=100200 tool auto
+
+  # Assert
+  actual="$(held loss_sum)"
+  [[ -z "${actual}" ]]
+  actual="$(held last_ts)"
+  [[ "${actual}" == 100200 ]]
 }
 
 @test "save - auto does nothing when the interval is zero, a word or negative" {

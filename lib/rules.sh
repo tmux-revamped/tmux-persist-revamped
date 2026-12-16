@@ -215,9 +215,76 @@ persist_glob_ord() {
   persist_glob_ord="${#persist_glob_ord_head}"
 }
 
-persist_proclist() {
-  persist_opt processes
-  PERSIST_REVAMPED_OUT="vi vim nvim emacs nano man less more tail top htop btop watch ssh mosh irssi weechat mutt claude codex${PERSIST_REVAMPED_OUT:+ ${PERSIST_REVAMPED_OUT}}"
+persist_viewer_flags() {
+  case "$1" in
+  vi | vim | nvim | view | gvim | mvim) PERSIST_REVAMPED_OUT='cSswWleEuU --cmd --remote --headless --embed --listen' ;;
+  emacs) PERSIST_REVAMPED_OUT='lfLxb --load --eval --funcall --script --batch' ;;
+  less) PERSIST_REVAMPED_OUT='oO --log-file --LOG-FILE' ;;
+  man) PERSIST_REVAMPED_OUT='PH --pager --html' ;;
+  weechat) PERSIST_REVAMPED_OUT='r --run-command' ;;
+  mutt) PERSIST_REVAMPED_OUT='eF' ;;
+  nano | hx | more | tail | top | htop | btop | tig | lazygit | irssi | claude | codex) PERSIST_REVAMPED_OUT='' ;;
+  *) return 1 ;;
+  esac
+}
+
+persist_plus_safe() {
+  persist_plus_safe_rest="${1#+}"
+  case "${persist_plus_safe_rest}" in
+  F | G) return 0 ;;
+  /*[/\|]*) return 1 ;;
+  /*) return 0 ;;
+  *[!0123456789,]*) return 1 ;;
+  *) return 0 ;;
+  esac
+}
+
+persist_option_safe() {
+  case "$2" in
+  +*) persist_plus_safe "$2" ;;
+  --*) persist_long_safe "$1" "$2" ;;
+  -*) persist_short_safe "${1%% *}" "${2#-}" ;;
+  *) return 0 ;;
+  esac
+}
+
+persist_long_safe() {
+  persist_long_safe_rest="${1#* }"
+  [ "${persist_long_safe_rest}" != "$1" ] || return 0
+  while [ -n "${persist_long_safe_rest}" ]; do
+    persist_long_safe_flag="${persist_long_safe_rest%% *}"
+    persist_long_safe_rest="${persist_long_safe_rest#"${persist_long_safe_flag}"}"
+    persist_long_safe_rest="${persist_long_safe_rest# }"
+    case "$2" in
+    "${persist_long_safe_flag}"*) return 1 ;;
+    *) ;;
+    esac
+  done
+  return 0
+}
+
+persist_short_safe() {
+  [ -n "$1" ] || return 0
+  case "$2" in
+  *["$1"]*) return 1 ;;
+  *) return 0 ;;
+  esac
+}
+
+persist_args_safe() {
+  persist_viewer_flags "$1" || return 1
+  persist_args_safe_flags="${PERSIST_REVAMPED_OUT}"
+  persist_replay_safe "$2" || return 0
+  persist_args_safe_rest="${2#* }"
+  [ "${persist_args_safe_rest}" != "$2" ] || return 0
+  while [ -n "${persist_args_safe_rest}" ]; do
+    persist_args_safe_word="${persist_args_safe_rest%% *}"
+    persist_args_safe_rest="${persist_args_safe_rest#"${persist_args_safe_word}"}"
+    persist_args_safe_rest="${persist_args_safe_rest# }"
+    [ "${persist_args_safe_word}" != -- ] || return 0
+    persist_option_safe "${persist_args_safe_flags}" "${persist_args_safe_word}" || return 1
+  done
+  return 0
 }
 
 persist_sensitive() {

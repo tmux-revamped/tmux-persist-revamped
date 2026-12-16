@@ -150,10 +150,18 @@ persist_await_shell() {
 
 persist_pane_command() {
   if [ "${PERSIST_REVAMPED_R_VIM}" = on ] && persist_is_editor "$1" && [ -f "$4/Session.vim" ]; then
-    printf '%s -S' "$1"
+    printf 'R%s -S' "$1"
   elif [ "${PERSIST_REVAMPED_R_AI}" = on ] && persist_ai_tool "$1" >/dev/null; then
+    printf 'R'
     persist_ai_resume "$1" "$3"
   elif persist_match "$1" "${PERSIST_REVAMPED_R_PROCS}"; then
+    printf 'R'
+    persist_replay "$1" "$2"
+  elif persist_args_safe "$1" "$2"; then
+    printf 'R'
+    persist_replay "$1" "$2"
+  elif [ -n "$1" ] && ! persist_is_shell "$1"; then
+    printf 'T'
     persist_replay "$1" "$2"
   fi
 }
@@ -184,7 +192,16 @@ persist_restore_pane() {
   [ -n "$7" ] || [ -n "${persist_restore_pane_cmd}" ] || return 0
   persist_await_shell "${persist_restore_pane_key}" || return 0
   [ -z "$7" ] || persist_repaint "${persist_restore_pane_key}" "$7"
-  [ -z "${persist_restore_pane_cmd}" ] || tmux send-keys -t "${persist_restore_pane_key}" "${persist_restore_pane_cmd}" Enter || :
+  persist_launch "${persist_restore_pane_key}" "${persist_restore_pane_cmd}"
+}
+
+persist_launch() {
+  persist_launch_line="${2#?}"
+  case "$2" in
+  R?*) tmux send-keys -t "$1" "${persist_launch_line}" Enter || : ;;
+  T?*) tmux send-keys -t "$1" -l -- "${persist_launch_line}" || : ;;
+  *) ;;
+  esac
 }
 
 persist_restore_panes() {
@@ -248,7 +265,7 @@ persist_restore_zoom() {
 }
 
 persist_restore_prepare() {
-  persist_proclist
+  persist_opt processes
   PERSIST_REVAMPED_R_PROCS="${PERSIST_REVAMPED_OUT}"
   persist_opt vim_sessions
   PERSIST_REVAMPED_R_VIM="${PERSIST_REVAMPED_OUT}"
