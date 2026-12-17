@@ -1022,3 +1022,122 @@ exec '${real_ps}' \"\$@\""
   folder=$(stat -c %a "${XDG_STATE_HOME}/tmux/persist" 2>/dev/null || stat -f %Lp "${XDG_STATE_HOME}/tmux/persist")
   [[ "${folder}" == 700 ]]
 }
+
+cached_count() {
+  local file count=0
+  for file in "$1"/*; do
+    [[ -f "${file}" ]] && count=$((count + 1))
+  done
+  printf '%s\n' "${count}"
+}
+
+window_quiet() {
+  local activity now
+  activity="$(tmux display-message -p -t "$1" '#{window_activity}')"
+  now="$(date +%s)"
+  [[ "${now}" -gt "${activity}" ]]
+}
+
+@test "save - a pane that printed nothing since the last save keeps its cached capture, and one that printed is captured again" {
+  # Arrange
+  option capture_panes on
+  tmux send-keys -t test:0.0 "printf 'first line\\n'" Enter
+  wait_for pane_shows test:0.0 "first line"
+  wait_for window_quiet test:0
+  tool save
+  local save_dir_out pane_id
+  save_dir_out="$(save_dir)"
+  pane_id="$(tmux display-message -p -t test:0.0 '#{pane_id}')"
+  local cache="${save_dir_out}/panes/${pane_id#%}"
+  local mark
+  mark="$(sed -n '$p' "${cache}")"
+  printf '%s\n%s\n' 'cached line' "${mark}" >"${cache}"
+
+  # Act
+  tool save
+  local kept_status="${status}"
+  local kept
+  kept="$(cat "${save_dir_out}/last.txt")"
+  tmux send-keys -t test:0.0 "printf 'second line\\n'" Enter
+  wait_for pane_shows test:0.0 "second line"
+  tool save
+
+  # Assert
+  [[ "${kept_status}" -eq 0 ]]
+  [[ "${kept}" == *"cached line"* ]]
+  [[ "${status}" -eq 0 ]]
+  grep -q 'second line' "${save_dir_out}/last.txt"
+  run grep -c 'cached line' "${save_dir_out}/last.txt"
+  [[ "${output}" == 0 ]]
+}
+
+@test "save - the cached capture of a closed pane goes, and every one goes when capture is turned off" {
+  # Arrange
+  option capture_panes on
+  tmux split-window -d -t test:0
+  tmux send-keys -t test:0.0 "printf 'left\\n'" Enter
+  tmux send-keys -t test:0.1 "printf 'right\\n'" Enter
+  wait_for pane_shows test:0.1 "right"
+  wait_for window_quiet test:0
+  tool save
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  local left right
+  left="$(tmux display-message -p -t test:0.0 '#{pane_id}')"
+  right="$(tmux display-message -p -t test:0.1 '#{pane_id}')"
+  local before
+  before="$(cached_count "${save_dir_out}/panes")"
+  tmux kill-pane -t test:0.1
+  tool save
+  local left_kept=0 right_kept=0
+  [[ -f "${save_dir_out}/panes/${left#%}" ]] && left_kept=1
+  [[ -f "${save_dir_out}/panes/${right#%}" ]] && right_kept=1
+  option capture_panes off
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  [[ "${before}" == 2 ]]
+  [[ "${left_kept}" == 1 ]]
+  [[ "${right_kept}" == 0 ]]
+  local after_off
+  after_off="$(cached_count "${save_dir_out}/panes")"
+  [[ "${after_off}" == 0 ]]
+}
+
+@test "save - a capture taken in the same second as the window's last output is not cached" {
+  # Arrange
+  option capture_panes on
+  tmux send-keys -t test:0.0 "printf 'busy line\\n'" Enter
+  wait_for pane_shows test:0.0 "busy line"
+  PERSIST_TEST_NOW="$(tmux display-message -p -t test:0 '#{window_activity}')"
+  export PERSIST_TEST_NOW
+
+  # Act
+  tool save
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  local save_dir_out listing
+  save_dir_out="$(save_dir)"
+  grep -q 'busy line' "${save_dir_out}/last.txt"
+  listing="$(cached_count "${save_dir_out}/panes")"
+  [[ "${listing}" == 0 ]]
+}
+
+@test "save - a cached capture is used only when its last line is the mark asked for" {
+  # Arrange
+  local dir="${BATS_TEST_TMPDIR}/panes"
+  mkdir -p "${dir}"
+  printf '%s' 'no mark line' >"${dir}/1"
+  printf '%s\n%s\n' 'kept\nscreen' 'm 0' >"${dir}/2"
+  local script="for name in 0 1 2; do persist_cache_read '${dir}/'\"\${name}\" 'm 0' && printf '%s' \"\${PERSIST_REVAMPED_OUT}\"; printf '|%s;' \"\$?\"; done"
+
+  # Act
+  lib_run persist "${script}"
+
+  # Assert
+  [[ "${output}" == '|1;|1;kept\nscreen|0;' ]]
+}

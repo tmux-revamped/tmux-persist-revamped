@@ -55,18 +55,23 @@ persist_text() {
 }
 
 persist_join() {
-  persist_join_line=""
-  persist_join_first=1
-  for persist_join_value in "$@"; do
-    persist_field "${persist_join_value}"
-    if [ "${persist_join_first}" = 1 ]; then
-      persist_join_line="${PERSIST_REVAMPED_OUT}"
-      persist_join_first=0
+  persist_fields "$@"
+  printf '%s\n' "${PERSIST_REVAMPED_OUT}"
+}
+
+persist_fields() {
+  persist_fields_line=""
+  persist_fields_first=1
+  for persist_fields_value in "$@"; do
+    persist_field "${persist_fields_value}"
+    if [ "${persist_fields_first}" = 1 ]; then
+      persist_fields_line="${PERSIST_REVAMPED_OUT}"
+      persist_fields_first=0
     else
-      persist_join_line="${persist_join_line}${PERSIST_REVAMPED_TAB}${PERSIST_REVAMPED_OUT}"
+      persist_fields_line="${persist_fields_line}${PERSIST_REVAMPED_TAB}${PERSIST_REVAMPED_OUT}"
     fi
   done
-  printf '%s\n' "${persist_join_line}"
+  PERSIST_REVAMPED_OUT="${persist_fields_line}"
 }
 
 persist_strip_blanks() {

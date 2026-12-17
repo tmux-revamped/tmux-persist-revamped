@@ -13,6 +13,7 @@ Guidance for anyone, human or agent, changing tmux-persist-revamped. What it is 
 | [`lib/persist.sh`](lib/persist.sh) | Reading the settings, the save folder and slot paths, the dump of the server, the save with its lock, history and rotation, the timed and event saves, the daemon's tick, and `slots`, `preview` and `verify` |
 | [`lib/guard.sh`](lib/guard.sh) | The name guard: which saved sessions a save carries over, and the records it carries |
 | [`lib/restore.sh`](lib/restore.sh) | Restore and merge, the restore on start, and the placeholder windows of a fresh server |
+| [`lib/capture.sh`](lib/capture.sh) | The pane capture, and the cache that keeps a pane's last capture while its window prints nothing |
 | [`lib/import.sh`](lib/import.sh) | `import`: a tmux-resurrect save turned into the slot `resurrect` |
 | [`lib/resume.sh`](lib/resume.sh) | Which session an AI tool's pane holds, and the line that resumes it with the model it was started with |
 | [`lib/login.sh`](lib/login.sh) | Whether an `ssh` or `mosh` line only logs in to one host, so a restore may start it again |
@@ -58,6 +59,7 @@ Guidance for anyone, human or agent, changing tmux-persist-revamped. What it is 
 - Restore on start kills a session it found as a placeholder when its name is all digits, no saved window belongs to it, and it still holds the same single window and pane running the same command; it switches every client of that session to the first restored session first.
 - A save keeps only the sessions `@persist_revamped_track` matches, all when it is empty, less those `@persist_revamped_ignore` matches; both are space-separated shell globs read once per dump.
 - A pane capture reads `capture-pane -S -N` with `@persist_revamped_scrollback` as N, so `0` is the visible screen.
+- A pane's last capture is kept in `panes/ID` in the save folder, mode 0700, as its escaped text and a last line holding the server PID, the window's activity stamp, the history size and bytes, the pane size and N. A save reuses it while that line is unchanged, so a pane whose window printed nothing costs no `capture-pane`, and writes it only when the activity stamp is older than the save's second, so output later in that same second is never missed. The file of a closed or redacted pane, and every file once capture is off, is deleted at the end of the save.
 - A pane whose program is a runtime, such as `node` or `python3`, is saved under the name of the script it runs when that name is a command on `PATH`.
 - `import` converts tmux-resurrect's `pane` and `window` records into this format, unescapes the space its folders carry as a backslash and a space, and writes the slot `resurrect`, never the last save.
 - The save folder and the folder above it are mode 0700, and every save file is 0600 from `mktemp`.
