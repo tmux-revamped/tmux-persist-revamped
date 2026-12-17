@@ -183,7 +183,7 @@ persist_pane_command() {
     printf 'R%s -S' "$1"
   elif [ "${PERSIST_REVAMPED_R_AI}" = on ] && persist_ai_tool "$1" >/dev/null; then
     printf 'R'
-    persist_ai_resume "$1" "$3"
+    persist_ai_resume "$1" "$3" "$4" "$2"
   elif persist_match "$1" "${PERSIST_REVAMPED_R_PROCS}"; then
     printf 'R'
     persist_replay "$1" "$2"
@@ -219,7 +219,8 @@ persist_restore_pane() {
     ;;
   *) PERSIST_REVAMPED_R_SEEN="${PERSIST_REVAMPED_R_SEEN} ${persist_restore_pane_key}" ;;
   esac
-  persist_restore_pane_cmd=$(persist_pane_command "$6" "$8" "$9" "$5")
+  persist_ai_key "$6" "$9" "$5"
+  persist_restore_pane_cmd=$(persist_pane_command "$6" "$8" "${PERSIST_REVAMPED_V_KEY}" "$5")
   [ -n "$7" ] || [ -n "${persist_restore_pane_cmd}" ] || return 0
   persist_await_shell "${persist_restore_pane_key}" || return 0
   PERSIST_REVAMPED_V_PAINT=""

@@ -135,7 +135,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_scrollback` | `0` | 窗格儲存時保留畫面上方多少行歷史 |
 | `@persist_revamped_track` | 全部 | 以空格分隔的 shell 萬用字元。只儲存與其中之一相符的工作階段 |
 | `@persist_revamped_ignore` | 無 | 以空格分隔的 shell 萬用字元。與其中之一相符的工作階段永不儲存 |
-| `@persist_revamped_ai_resume` | `on` | `on` 還原窗格執行過的 AI 編程工作階段：Claude Code 按工作階段 ID，Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp 和 Aider 按最近的工作階段 |
+| `@persist_revamped_ai_resume` | `on` | `on` 還原窗格執行過的 AI 編程工作階段：Claude Code 按工作階段 ID，Codex 按它開啟中的工作階段檔案，OpenCode 按窗格標題顯示的工作階段，Copilot、Crush、Gemini、Qwen、Amp 和 Aider 按最近的工作階段。找不到對應工作階段時，Codex 窗格開啟 Codex 的工作階段選擇器；OpenCode 窗格找不到工作階段或查找超過五秒時，開啟最近的工作階段。`capture_args` 為 on 時，以 `--model` 或 `-m` 選定的模型和以 `-p` 選定的 Codex 設定檔亦會一併帶上 |
 | `@persist_revamped_redact` | 無 | 不儲存窗格文字的額外程式，加入 `ssh sudo su vault gpg pass op ssh-add openssl` 中 |
 | `@persist_revamped_restore_on_start` | `off` | `on` 在伺服器啟動時還原最近一次儲存 |
 | `@persist_revamped_halt_file` | `<save folder>/no-restore` | 此檔案存在時，略過啟動時的還原 |

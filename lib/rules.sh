@@ -7,6 +7,8 @@ PERSIST_REVAMPED_RULES_LOADED=1
 . "${REVAMPED_LIB:?}/state.sh"
 # shellcheck source=SCRIPTDIR/../lib/login.sh
 . "${REVAMPED_LIB}/login.sh"
+# shellcheck source=SCRIPTDIR/../lib/resume.sh
+. "${REVAMPED_LIB}/resume.sh"
 
 persist_escape() {
   printf '%s' "$1" | LC_ALL=C awk '
@@ -352,7 +354,7 @@ persist_is_label() {
 
 persist_is_id() {
   case "$1" in
-  '' | *[!0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-]*) return 1 ;;
+  '' | *[!0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_-]*) return 1 ;;
   *) return 0 ;;
   esac
 }
@@ -397,41 +399,6 @@ persist_runtime_tool() {
   persist_is_name "${persist_runtime_tool_name}" || return 1
   command -v "${persist_runtime_tool_name}" >/dev/null 2>&1 || return 1
   printf '%s' "${persist_runtime_tool_name}"
-}
-
-persist_ai_id() {
-  [ "$1" = claude ] && [ -n "${2:-}" ] || return 0
-  persist_ai_id_file="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}/sessions/$2.json"
-  [ -f "${persist_ai_id_file}" ] || return 0
-  persist_ai_id_rows=$(LC_ALL=C sed -n 's/.*"sessionId"[[:space:]]*:[[:space:]]*"\([0-9A-Za-z-][0-9A-Za-z-]*\)".*/\1/p' "${persist_ai_id_file}") || persist_ai_id_rows=""
-  [ -n "${persist_ai_id_rows}" ] || return 0
-  printf '%s\n' "${persist_ai_id_rows}" | sed -n '1p'
-}
-
-persist_ai_resume() {
-  if [ -n "${2:-}" ] && persist_is_id "$2"; then
-    case "$1" in
-    claude) printf 'claude --resume %s' "$2" ;;
-    codex) printf 'codex resume %s' "$2" ;;
-    opencode) printf 'opencode --session %s' "$2" ;;
-    copilot) printf 'copilot --resume=%s' "$2" ;;
-    crush) printf 'crush --session %s' "$2" ;;
-    *) persist_ai_latest "$1" ;;
-    esac
-    return 0
-  fi
-  persist_ai_latest "$1"
-}
-
-persist_ai_latest() {
-  case "$1" in
-  claude | opencode | copilot | crush | qwen) printf '%s --continue' "$1" ;;
-  codex) printf 'codex resume --last' ;;
-  gemini) printf 'gemini --resume latest' ;;
-  amp) printf 'amp last' ;;
-  aider) printf 'aider --restore-chat-history' ;;
-  *) printf '%s' "$1" ;;
-  esac
 }
 
 persist_rewrite_path() {

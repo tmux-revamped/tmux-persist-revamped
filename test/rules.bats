@@ -147,7 +147,7 @@ setup() {
   [[ "${output}" == $'1a2b-3c4d\n|||' ]]
 }
 
-@test "rules - resume commands use the id when the tool accepts one and the latest session otherwise" {
+@test "rules - resume commands use the id when the tool accepts one, and the latest session or the Codex picker otherwise" {
   # Arrange
   local script="for tool in claude codex opencode copilot crush gemini qwen amp aider other; do persist_ai_resume \"\${tool}\" abc-1; printf \"|\"; done; persist_ai_resume claude \"\"; printf \"|\"; persist_ai_resume claude \"bad id\"; printf \"|\"; persist_ai_resume codex \"\""
 
@@ -155,7 +155,195 @@ setup() {
   lib_run rules "${script}"
 
   # Assert
-  [[ "${output}" == 'claude --resume abc-1|codex resume abc-1|opencode --session abc-1|copilot --resume=abc-1|crush --session abc-1|gemini --resume latest|qwen --continue|amp last|aider --restore-chat-history|other|claude --continue|claude --continue|codex resume --last' ]]
+  [[ "${output}" == 'claude --resume abc-1|codex resume abc-1|opencode --session abc-1|copilot --resume=abc-1|crush --session abc-1|gemini --resume latest|qwen --continue|amp last|aider --restore-chat-history|other|claude --continue|claude --continue|codex resume' ]]
+}
+
+@test "rules - an OpenCode id with an underscore resumes by id" {
+  # Arrange
+  local script='persist_ai_resume opencode ses_0a1B2c; printf "|"; persist_ai_resume opencode "ses 0a"'
+
+  # Act
+  lib_run rules "${script}"
+
+  # Assert
+  [[ "${output}" == 'opencode --session ses_0a1B2c|opencode --continue' ]]
+}
+
+@test "rules - a model chosen on the saved line rides on the resume line and an unsafe value is dropped" {
+  # Arrange
+  local script='persist_ai_resume claude abc-1 "" "claude --model opus --verbose"; printf "|"; persist_ai_resume codex "" "" "codex -m gpt-5.1-codex --profile=work -p"; printf "|"; persist_ai_resume codex abc-2 "" "codex --model=gpt;reboot resume"; printf "|"; persist_ai_resume opencode "" "" "opencode --model big"; printf "|"; persist_ai_resume claude abc-3 "" "claude --model .hidden"'
+
+  # Act
+  lib_run rules "${script}"
+
+  # Assert
+  [[ "${output}" == "claude --resume abc-1 --model 'opus'|codex resume -m 'gpt-5.1-codex' --profile 'work'|codex resume abc-2|opencode --continue|claude --resume abc-3" ]]
+}
+
+@test "rules - an OpenCode pane title is kept as the key of its session and any other title is not" {
+  # Arrange
+  local script='persist_ai_id opencode 7 "OC | Fix the login bug"; printf "|"; persist_ai_id opencode 7 "OpenCode"; printf "|"; persist_ai_id opencode 7 "OC | "'
+
+  # Act
+  lib_run rules "${script}"
+
+  # Assert
+  [[ "${output}" == 'OC | Fix the login bug||' ]]
+}
+
+@test "rules - an OpenCode title finds the newest session with that title, asking OpenCode once per folder" {
+  # Arrange
+  local folder="${BATS_TEST_TMPDIR}/project one"
+  mkdir -p "${folder}"
+  cat >"${BATS_TEST_TMPDIR}/sessions.json" <<'JSON'
+[
+  {
+    "id": "ses_new",
+    "title": "Fix the \"login\" bug",
+    "updated": 2
+  },
+  {
+    "id": "ses_old",
+    "title": "Fix the \"login\" bug"
+  },
+  {
+    "id": "ses_long",
+    "title": "Rewrite the parser so nested quotes survive a round trip"
+  }
+]
+JSON
+  persist_stand_in opencode "printf 'call\n' >>'${BATS_TEST_TMPDIR}/calls'; [ \"\$*\" = 'session list --format json' ] || exit 1; [ \"\${PWD##*/}\" = 'project one' ] || exit 1; cat '${BATS_TEST_TMPDIR}/sessions.json'"
+  local cut
+  cut="OC | Rewrite the parser so nested quot$(printf '%b' '\0342\0200\0246')"
+  local script="PERSIST_REVAMPED_R_AI=on
+for key in 'OC | Fix the \"login\" bug' '${cut}' 'OC | Something else' 'ses_kept'; do
+  persist_ai_key opencode \"\${key}\" '${folder}'
+  printf '%s|' \"\${PERSIST_REVAMPED_V_KEY}\"
+done
+persist_ai_key opencode 'OC | Fix the \"login\" bug' '${BATS_TEST_TMPDIR}/gone'
+printf '%s|' \"\${PERSIST_REVAMPED_V_KEY}\"
+PERSIST_REVAMPED_R_AI=off
+persist_ai_key opencode 'OC | Fix the \"login\" bug' '${folder}'
+printf '%s' \"\${PERSIST_REVAMPED_V_KEY}\""
+
+  # Act
+  lib_run rules "${script}"
+
+  # Assert
+  [[ "${output}" == 'ses_new|ses_long||ses_kept||OC | Fix the "login" bug' ]]
+  local calls
+  calls="$(cat "${BATS_TEST_TMPDIR}/calls")"
+  [[ "${calls}" == "call" ]]
+}
+
+@test "rules - an OpenCode lookup that outlasts its limit is stopped and later OpenCode panes skip the lookup" {
+  # Arrange
+  mkdir -p "${BATS_TEST_TMPDIR}/one" "${BATS_TEST_TMPDIR}/two"
+  STUBS="${BATS_TEST_TMPDIR}/stubs"
+  mkdir -p "${STUBS}"
+  copy_binary napper
+  persist_stand_in opencode "printf 'call\n' >>'${BATS_TEST_TMPDIR}/calls'; exec napper 31"
+  local script="PERSIST_REVAMPED_R_AI=on
+persist_ai_key opencode 'OC | First' '${BATS_TEST_TMPDIR}/one'
+printf '%s|' \"\${PERSIST_REVAMPED_V_KEY}\"
+persist_ai_key opencode 'OC | Second' '${BATS_TEST_TMPDIR}/two'
+printf '%s' \"\${PERSIST_REVAMPED_V_KEY}\""
+
+  # Act
+  lib_run rules "${script}"
+
+  # Assert
+  [[ "${output}" == '|' ]]
+  local calls
+  calls="$(cat "${BATS_TEST_TMPDIR}/calls")"
+  [[ "${calls}" == "call" ]]
+  run napping
+  [[ "${output}" == "" ]]
+}
+
+@test "rules - the family of a process is the process and every descendant" {
+  # Arrange
+  local script="persist_family 10 \"\$(printf '%s\n' '1 0 init' '10 1 node' '11 10 codex' '12 11 helper' '13 1 other' '14 13 deeper')\""
+
+  # Act
+  lib_run rules "${script}"
+
+  # Assert
+  [[ "${output}" == '10 11 12' ]]
+}
+
+@test "rules - the Codex session id is the rollout file a child of the program holds open" {
+  # Arrange
+  local sessions="${BATS_TEST_TMPDIR}/codex home/sessions/2026/12/16"
+  mkdir -p "${sessions}"
+  local rollout="${sessions}/rollout-2026-12-16T10-00-00-0199a213-81c0-7800-8aa1-bbab2a035a53.jsonl"
+  : >"${rollout}"
+  STUBS="${BATS_TEST_TMPDIR}/stubs"
+  mkdir -p "${STUBS}"
+  copy_binary napper
+  sh -c 'napper 300 3>>"$1" & printf "%s" "$!" >"$2"; wait' sh "${rollout}" "${BATS_TEST_TMPDIR}/child" &
+  local parent=$!
+  wait_for runs_as "${BATS_TEST_TMPDIR}/child" napper
+  local script="persist_codex_id ${parent} \"\$(persist_forest)\"; printf '|'; persist_codex_id 1 '1 0 init'"
+
+  # Act
+  lib_run persist "${script}"
+
+  # Assert
+  local child
+  child="$(cat "${BATS_TEST_TMPDIR}/child")"
+  kill "${child}"
+  wait "${parent}" || :
+  [[ "${output}" == $'0199a213-81c0-7800-8aa1-bbab2a035a53\n|' ]]
+}
+
+@test "rules - the Codex session id comes from the fd links of a proc folder, read in one stat call" {
+  # Arrange
+  local rollout="${BATS_TEST_TMPDIR}/home/.codex/sessions/2026/12/16/rollout-2026-12-16T10-00-00-0199a213-81c0-7800-8aa1-bbab2a035a53.jsonl"
+  local proc="${BATS_TEST_TMPDIR}/proc"
+  mkdir -p "${rollout%/*}" "${proc}/self/fd" "${proc}/111/fd" "${proc}/112/fd"
+  : >"${rollout}"
+  ln -s "${rollout}" "${proc}/112/fd/3"
+  ln -s /dev/null "${proc}/111/fd/0"
+  local body
+  body="$(
+    cat <<'STAT'
+[ "$1 $2" = "-c %N" ] || exit 2
+shift 2
+printf '%s\n' "$*" >>"${0%/*}/stat.calls"
+for link in "$@"; do printf "'%s' -> '%s'\n" "${link}" "$(readlink "${link}")"; done
+STAT
+  )"
+  persist_stand_in stat "${body}"
+  local script="PERSIST_REVAMPED_PROC='${proc}'; persist_codex_id 111 \"\$(printf '%s\n' '111 1 codex' '112 111 helper')\""
+
+  # Act
+  lib_run persist "${script}"
+
+  # Assert
+  [[ "${output}" == '0199a213-81c0-7800-8aa1-bbab2a035a53' ]]
+  local calls
+  calls="$(cat "${BATS_TEST_TMPDIR}/stubs/stat.calls")"
+  [[ "${calls}" == "${proc}/111/fd/0 ${proc}/112/fd/3" ]]
+}
+
+@test "rules - without a proc folder the Codex session id comes from one lsof call over the whole family" {
+  # Arrange
+  local body
+  body="$(
+    cat <<'LSOF'
+[ "$*" = "-a -p 111,112 -Fn" ] || exit 1
+printf '%s\n' p112 f3 n/home/user/.codex/sessions/2026/12/16/rollout-2026-12-16T10-00-00-0199a213-81c0-7800-8aa1-bbab2a035a53.jsonl
+LSOF
+  )"
+  persist_stand_in lsof "${body}"
+  local script="PERSIST_REVAMPED_PROC='${BATS_TEST_TMPDIR}/none'; persist_codex_id 111 \"\$(printf '%s\n' '111 1 codex' '112 111 helper')\""
+
+  # Act
+  lib_run persist "${script}"
+
+  # Assert
+  [[ "${output}" == '0199a213-81c0-7800-8aa1-bbab2a035a53' ]]
 }
 
 @test "rules - rewrite path moves the old home to the new one and leaves other paths alone" {

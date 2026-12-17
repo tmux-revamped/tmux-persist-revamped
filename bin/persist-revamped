@@ -207,6 +207,7 @@ persist_revamped_doctor_tool() {
 persist_revamped_doctor_agent_tool() {
   if revamped_is_macos; then
     persist_revamped_doctor_tool launchctl "launchctl comes with macOS, so the login agent cannot load" || return
+    persist_revamped_doctor_tool lsof "lsof comes with macOS, so a Codex pane cannot be matched to its session" || return
     return 0
   fi
   persist_revamped_doctor_tool systemctl "systemd is missing, so the login agent cannot be enabled"
@@ -271,7 +272,6 @@ persist_revamped_doctor_check() {
 persist_revamped_doctor() {
   revamped_doctor_tmux
   persist_revamped_doctor_agent_tool || return
-  persist_revamped_doctor_tool lsof "brew install lsof, or apt install lsof, to list what the timed save holds open" || return
   persist_revamped_doctor_tool fzf "brew install fzf, or apt install fzf, for the slot picker without gum" || return
   persist_revamped_doctor_tool bash "hooks run in bash when it is installed, else in sh" || return
   persist_revamped_doctor_save || return

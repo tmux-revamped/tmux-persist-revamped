@@ -135,7 +135,7 @@ Set any option in `~/.tmux.conf` before the plugin loads. The tool takes each on
 | `@persist_revamped_scrollback` | `0` | Lines of history above the screen that a pane capture keeps |
 | `@persist_revamped_track` | all | Shell globs, separated by spaces. Only the sessions one of them matches are saved |
 | `@persist_revamped_ignore` | none | Shell globs, separated by spaces. The sessions one of them matches are never saved |
-| `@persist_revamped_ai_resume` | `on` | `on` resumes the AI coding session a pane ran: Claude Code by its session id, and Codex, OpenCode, Copilot, Crush, Gemini, Qwen, Amp and Aider by their latest session |
+| `@persist_revamped_ai_resume` | `on` | `on` resumes the AI coding session a pane ran: Claude Code by its session id, Codex by the session file it holds open, OpenCode by the session whose title its pane shows, and Copilot, Crush, Gemini, Qwen, Amp and Aider by their latest session. A Codex pane with no match opens the Codex session picker, and an OpenCode pane with no match, or whose lookup takes over five seconds, opens its latest session. With `capture_args` on, the model chosen with `--model` or `-m` and a Codex profile chosen with `-p` ride along |
 | `@persist_revamped_redact` | none | Extra programs whose pane text is never captured, added to `ssh sudo su vault gpg pass op ssh-add openssl` |
 | `@persist_revamped_restore_on_start` | `off` | `on` restores the last save when the server starts |
 | `@persist_revamped_halt_file` | `<save folder>/no-restore` | While this file exists, restore on start is skipped |

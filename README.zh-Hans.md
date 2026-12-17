@@ -135,7 +135,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_scrollback` | `0` | 窗格保存时保留屏幕上方多少行历史 |
 | `@persist_revamped_track` | 全部 | 以空格分隔的 shell 通配符。只保存与其中之一匹配的会话 |
 | `@persist_revamped_ignore` | 无 | 以空格分隔的 shell 通配符。与其中之一匹配的会话永不保存 |
-| `@persist_revamped_ai_resume` | `on` | `on` 恢复窗格运行过的 AI 编程会话：Claude Code 按会话 ID，Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp 和 Aider 按最近的会话 |
+| `@persist_revamped_ai_resume` | `on` | `on` 恢复窗格运行过的 AI 编程会话：Claude Code 按会话 ID，Codex 按它打开着的会话文件，OpenCode 按窗格标题显示的会话，Copilot、Crush、Gemini、Qwen、Amp 和 Aider 按最近的会话。找不到对应会话时，Codex 窗格打开 Codex 的会话选择器；OpenCode 窗格找不到会话或查找超过五秒时，打开最近的会话。`capture_args` 为 on 时，用 `--model` 或 `-m` 选定的模型和用 `-p` 选定的 Codex 配置也会带上 |
 | `@persist_revamped_redact` | 无 | 不保存窗格文本的额外程序，添加到 `ssh sudo su vault gpg pass op ssh-add openssl` 中 |
 | `@persist_revamped_restore_on_start` | `off` | `on` 在服务器启动时恢复最近一次保存 |
 | `@persist_revamped_halt_file` | `<save folder>/no-restore` | 此文件存在时，跳过启动时的恢复 |

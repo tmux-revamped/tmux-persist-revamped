@@ -161,7 +161,8 @@ persist_reopen_split() {
     persist_reopen_split_side=-b
   fi
   persist_reopen_split_pane=$(tmux split-window ${persist_reopen_split_side:+"${persist_reopen_split_side}"} -t "${persist_reopen_split_target}" -c "${PERSIST_REVAMPED_R_DIR:-${HOME}}" -P -F '#{pane_id}' 2>/dev/null) || persist_reopen_split_pane=$(tmux split-window -t "$1:$2" -c "${PERSIST_REVAMPED_R_DIR:-${HOME}}" -P -F '#{pane_id}') || return 1
-  persist_reopen_split_cmd=$(persist_pane_command "$6" "$7" "$8" "$5")
+  persist_ai_key "$6" "$8" "$5"
+  persist_reopen_split_cmd=$(persist_pane_command "$6" "$7" "${PERSIST_REVAMPED_V_KEY}" "$5")
   [ -n "${persist_reopen_split_cmd}" ] || return 0
   persist_await_shell "${persist_reopen_split_pane}" || return 0
   persist_launch "${persist_reopen_split_pane}" "${persist_reopen_split_cmd}"

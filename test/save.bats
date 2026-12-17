@@ -482,6 +482,45 @@ pane_runs() {
   tmux send-keys -t test:0.0 C-c
 }
 
+@test "save - a Codex pane is saved with the session id of the rollout file it holds open" {
+  # Arrange
+  local sessions="${HOME:?}/.codex/sessions/2026/12/16"
+  mkdir -p "${sessions}"
+  local rollout="${sessions}/rollout-2026-12-16T10-00-00-0199a213-81c0-7800-8aa1-bbab2a035a53.jsonl"
+  : >"${rollout}"
+  rm -f "${STUBS:?}/lsof"
+  hash -r
+  copy_binary codex
+  tmux send-keys -t test:0.0 "codex 300 3>>'${rollout}'" Enter
+  wait_for pane_runs test:0.0 codex
+
+  # Act
+  tool save
+
+  # Assert
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  grep -q "pane	test	0	0	1	${WORK:?}	codex		.*	0199a213-81c0-7800-8aa1-bbab2a035a53" "${save_dir_out}/last.txt"
+  tmux send-keys -t test:0.0 C-c
+}
+
+@test "save - an OpenCode pane is saved with its titled pane title as the key of its session" {
+  # Arrange
+  copy_binary opencode
+  tmux send-keys -t test:0.0 "opencode 300" Enter
+  wait_for pane_runs test:0.0 opencode
+  tmux select-pane -t test:0.0 -T 'OC | Fix the login bug'
+
+  # Act
+  tool save
+
+  # Assert
+  local save_dir_out
+  save_dir_out="$(save_dir)"
+  grep -q "pane	test	0	0	1	${WORK:?}	opencode		.*	OC | Fix the login bug" "${save_dir_out}/last.txt"
+  tmux send-keys -t test:0.0 C-c
+}
+
 @test "save - verify warns on a save older than the stale limit and fails with no save" {
   # Arrange
   tool verify

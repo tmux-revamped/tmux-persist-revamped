@@ -103,6 +103,27 @@ wait_for() {
   "$@"
 }
 
+process_rows() {
+  ps -eo pid=,args= 2>/dev/null || ps -o pid=,args=
+}
+
+runs_as() {
+  local pid rows
+  [[ -s "$1" ]] || return 1
+  pid="$(cat "$1")"
+  rows="$(process_rows)" || return 1
+  printf '%s\n' "${rows}" | awk -v pid="${pid}" -v name="$2" '$1 == pid { count = split($2, part, "/"); if (part[count] == name) { found = 1 } } END { exit !found }'
+}
+
+napping() {
+  local rows
+  rows="$(process_rows)" || {
+    printf 'ps failed\n'
+    return 1
+  }
+  printf '%s\n' "${rows}" | grep -F "napper 31" || :
+}
+
 save_dir() {
   local label
   label=$(printf '%s' "${TMUX_SOCKET}" | LC_ALL=C tr -c 'A-Za-z0-9._-' '_')

@@ -181,7 +181,13 @@ Save only the sessions one of these shell globs matches. Default all.
 Never save the sessions one of these shell globs matches. Default none.
 .TP
 .BI \-\-ai\-resume " on|off"
-Resume the AI tool a pane ran. Default on.
+Resume the AI tool a pane ran: Claude Code by its session id, Codex by the
+session file it holds open, OpenCode by the session whose title its pane
+shows, and the others by their latest session. A Codex pane with no match
+opens the Codex session picker. An OpenCode lookup that takes more than five
+seconds is stopped, and its pane opens the latest session. With \-\-capture\-args on, the model chosen
+with \-\-model or \-m and a Codex profile chosen with \-p ride along.
+Default on.
 .TP
 .BI \-\-redact " list"
 Programs whose panes are never captured, added to the defaults.

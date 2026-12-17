@@ -1,7 +1,6 @@
 $ persist-revamped doctor
 tmux               ok       <path>, 3.8
 systemctl          warn     systemd is missing, so the login agent cannot be enabled
-lsof               warn     brew install lsof, or apt install lsof, to list what the timed save holds open
 fzf                warn     brew install fzf, or apt install fzf, for the slot picker without gum
 bash               ok       <path>
 save folder        ok       <path>

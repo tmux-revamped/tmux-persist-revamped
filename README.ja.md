@@ -135,7 +135,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_scrollback` | `0` | ペインの保存で画面より上の履歴を何行残すか |
 | `@persist_revamped_track` | すべて | スペース区切りのシェルのグロブ。どれかに一致するセッションだけを保存します |
 | `@persist_revamped_ignore` | なし | スペース区切りのシェルのグロブ。どれかに一致するセッションは保存しません |
-| `@persist_revamped_ai_resume` | `on` | `on` でペインが実行していた AI コーディングセッションを再開します。Claude Code はセッション ID で、Codex、OpenCode、Copilot、Crush、Gemini、Qwen、Amp、Aider は最新のセッションで再開します |
+| `@persist_revamped_ai_resume` | `on` | `on` でペインが実行していた AI コーディングセッションを再開します。Claude Code はセッション ID で、Codex は開いているセッションファイルで、OpenCode はペインのタイトルに出ているセッションで、Copilot、Crush、Gemini、Qwen、Amp、Aider は最新のセッションで再開します。一致しない Codex のペインは Codex のセッション選択画面を開き、一致しないか検索に 5 秒以上かかる OpenCode のペインは最新のセッションを開きます。`capture_args` が on なら、`--model` か `-m` で選んだモデルと、Codex の `-p` で選んだプロファイルも引き継ぎます |
 | `@persist_revamped_redact` | なし | ペインのテキストを保存しない追加のプログラム。`ssh sudo su vault gpg pass op ssh-add openssl` に追加されます |
 | `@persist_revamped_restore_on_start` | `off` | `on` でサーバーの起動時に最後の保存を復元します |
 | `@persist_revamped_halt_file` | `<save folder>/no-restore` | このファイルがある間は、起動時の復元をスキップします |

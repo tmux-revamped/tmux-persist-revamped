@@ -188,7 +188,7 @@ persist_pane_program() {
   persist_pane_program_pid="${persist_pane_program_child%%"${PERSIST_REVAMPED_TAB}"*}"
   [ -n "${persist_pane_program_pid}" ] || persist_pane_program_pid="$2"
   PERSIST_REVAMPED_PANE_CMD="${persist_pane_program_tool}"
-  PERSIST_REVAMPED_PANE_AI=$(persist_ai_id "${persist_pane_program_tool}" "${persist_pane_program_pid}")
+  PERSIST_REVAMPED_PANE_AI=$(persist_ai_id "${persist_pane_program_tool}" "${persist_pane_program_pid}" "$6" "$1")
 }
 
 persist_tracked() {
@@ -217,7 +217,7 @@ persist_dump_pane() {
   if [ "${PERSIST_REVAMPED_V_CAPTURE}" = on ] && ! persist_match "$6" "${PERSIST_REVAMPED_V_REDACT}"; then
     persist_dump_pane_content=$(persist_dump_content "$1:$2.$3")
   fi
-  persist_pane_program "${PERSIST_REVAMPED_V_FOREST}" "$7" "$6" "${PERSIST_REVAMPED_V_CAPTURE_ARGS}" "${PERSIST_REVAMPED_V_AI}"
+  persist_pane_program "${PERSIST_REVAMPED_V_FOREST}" "$7" "$6" "${PERSIST_REVAMPED_V_CAPTURE_ARGS}" "${PERSIST_REVAMPED_V_AI}" "$8"
   if [ -n "${PERSIST_REVAMPED_PANE_AI}" ]; then
     persist_join pane "$1" "$2" "$3" "$4" "$5" "${PERSIST_REVAMPED_PANE_CMD}" "${persist_dump_pane_content}" "${PERSIST_REVAMPED_PANE_FULL}" "${PERSIST_REVAMPED_PANE_AI}"
     return 0
@@ -241,11 +241,11 @@ persist_dump_panes() {
   if [ "${PERSIST_REVAMPED_V_CAPTURE_ARGS}" = on ] || [ "${PERSIST_REVAMPED_V_AI}" = on ]; then
     PERSIST_REVAMPED_V_FOREST=$(persist_forest)
   fi
-  persist_dump_panes_list=$(tmux list-panes -a -F "#{session_name}${PERSIST_REVAMPED_US}#{window_index}${PERSIST_REVAMPED_US}#{pane_index}${PERSIST_REVAMPED_US}#{pane_active}${PERSIST_REVAMPED_US}#{pane_current_path}${PERSIST_REVAMPED_US}#{pane_current_command}${PERSIST_REVAMPED_US}#{pane_pid}" 2>/dev/null) || persist_dump_panes_list=""
-  while IFS="${PERSIST_REVAMPED_US}" read -r persist_dump_panes_s persist_dump_panes_wi persist_dump_panes_pi persist_dump_panes_pa persist_dump_panes_pp persist_dump_panes_pc persist_dump_panes_pid; do
+  persist_dump_panes_list=$(tmux list-panes -a -F "#{session_name}${PERSIST_REVAMPED_US}#{window_index}${PERSIST_REVAMPED_US}#{pane_index}${PERSIST_REVAMPED_US}#{pane_active}${PERSIST_REVAMPED_US}#{pane_current_path}${PERSIST_REVAMPED_US}#{pane_current_command}${PERSIST_REVAMPED_US}#{pane_pid}${PERSIST_REVAMPED_US}#{pane_title}" 2>/dev/null) || persist_dump_panes_list=""
+  while IFS="${PERSIST_REVAMPED_US}" read -r persist_dump_panes_s persist_dump_panes_wi persist_dump_panes_pi persist_dump_panes_pa persist_dump_panes_pp persist_dump_panes_pc persist_dump_panes_pid persist_dump_panes_title; do
     [ -n "${persist_dump_panes_s}" ] || continue
     persist_tracked "${persist_dump_panes_s}" || continue
-    persist_dump_pane "${persist_dump_panes_s}" "${persist_dump_panes_wi}" "${persist_dump_panes_pi}" "${persist_dump_panes_pa}" "${persist_dump_panes_pp}" "${persist_dump_panes_pc}" "${persist_dump_panes_pid}"
+    persist_dump_pane "${persist_dump_panes_s}" "${persist_dump_panes_wi}" "${persist_dump_panes_pi}" "${persist_dump_panes_pa}" "${persist_dump_panes_pp}" "${persist_dump_panes_pc}" "${persist_dump_panes_pid}" "${persist_dump_panes_title}"
   done <<EOF
 ${persist_dump_panes_list}
 EOF
@@ -368,10 +368,12 @@ persist_cleanup() {
   [ -z "${PERSIST_REVAMPED_TMP_WORK}" ] || rm -f "${PERSIST_REVAMPED_TMP_WORK}" || return
   [ -z "${PERSIST_REVAMPED_TMP_LIVE}" ] || rm -f "${PERSIST_REVAMPED_TMP_LIVE}" || return
   [ -z "${PERSIST_REVAMPED_TMP_ITEM}" ] || rm -f "${PERSIST_REVAMPED_TMP_ITEM}" || return
+  [ -z "${PERSIST_REVAMPED_TMP_LIST}" ] || rm -rf "${PERSIST_REVAMPED_TMP_LIST:?}" || return
   PERSIST_REVAMPED_TMP_SAVE=""
   PERSIST_REVAMPED_TMP_WORK=""
   PERSIST_REVAMPED_TMP_LIVE=""
   PERSIST_REVAMPED_TMP_ITEM=""
+  PERSIST_REVAMPED_TMP_LIST=""
   persist_drop_paint || return
   persist_lock_release
 }

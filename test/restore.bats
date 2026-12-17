@@ -416,6 +416,21 @@ SLOW
   wait_for pane_shows test:8 "claude stand-in: --continue"
 }
 
+@test "restore - an OpenCode title resumes the session the folder's list names, and a saved model rides on the Claude line" {
+  # Arrange
+  persist_stand_in opencode 'if [ "$*" = "session list --format json" ]; then printf "%s\n" "[" "  {" "    \"id\": \"ses_0a1b\"," "    \"title\": \"Fix the login bug\"" "  }" "]"; else echo "opencode stand-in: $*"; fi'
+  persist_stand_in claude 'echo "claude stand-in: $*"'
+  synth_save "window${T}test${T}7${T}w${T}1${T}${T}0" "window${T}test${T}8${T}x${T}1${T}${T}0" "pane${T}test${T}7${T}0${T}1${T}${WORK}${T}opencode${T}${T}${T}OC | Fix the login bug" "pane${T}test${T}8${T}0${T}1${T}${WORK}${T}claude${T}${T}claude --model opus${T}abc-123"
+  option ai_resume on
+
+  # Act
+  tool restore
+
+  # Assert
+  wait_for pane_shows test:7 "opencode stand-in: --session ses_0a1b"
+  wait_for pane_shows test:8 "claude stand-in: --resume abc-123 --model opus"
+}
+
 @test "restore - with resume off an AI tool on the replay list starts with no arguments" {
   # Arrange
   persist_stand_in claude 'echo "claude stand-in: [$*]"'
