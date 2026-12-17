@@ -204,7 +204,8 @@ persist_repaint() {
   printf '%s\n' "$2" >"${persist_repaint_file}" 2>/dev/null || return 0
   PERSIST_REVAMPED_TMP_PAINT=""
   persist_quote "${persist_repaint_file}"
-  tmux send-keys -t "$1" "clear; cat -- ${PERSIST_REVAMPED_OUT}; command rm -f -- ${PERSIST_REVAMPED_OUT}" Enter || :
+  tmux send-keys -t "$1" "clear; cat -- ${PERSIST_REVAMPED_OUT}; command rm -f -- ${PERSIST_REVAMPED_OUT}" Enter || return 0
+  PERSIST_REVAMPED_V_PAINT="${persist_repaint_file}"
 }
 
 persist_restore_pane() {
@@ -221,6 +222,7 @@ persist_restore_pane() {
   persist_restore_pane_cmd=$(persist_pane_command "$6" "$8" "$9" "$5")
   [ -n "$7" ] || [ -n "${persist_restore_pane_cmd}" ] || return 0
   persist_await_shell "${persist_restore_pane_key}" || return 0
+  PERSIST_REVAMPED_V_PAINT=""
   [ -z "$7" ] || persist_repaint "${persist_restore_pane_key}" "$7"
   persist_launch "${persist_restore_pane_key}" "${persist_restore_pane_cmd}"
 }
@@ -229,9 +231,32 @@ persist_launch() {
   persist_launch_line="${2#?}"
   case "$2" in
   R?*) tmux send-keys -t "$1" "${persist_launch_line}" Enter || : ;;
-  T?*) tmux send-keys -t "$1" -l -- "${persist_launch_line}" || : ;;
+  T?*)
+    persist_await_paint
+    persist_await_prompt "$1"
+    tmux send-keys -t "$1" -l -- "${persist_launch_line}" || :
+    ;;
   *) ;;
   esac
+}
+
+persist_await_paint() {
+  persist_await_paint_tries=0
+  while [ -n "${PERSIST_REVAMPED_V_PAINT}" ] && [ -e "${PERSIST_REVAMPED_V_PAINT}" ] && [ "${persist_await_paint_tries}" -lt "${PERSIST_REVAMPED_SHELL_TRIES}" ]; do
+    persist_await_paint_tries=$((persist_await_paint_tries + 1))
+    sleep 0.1
+  done
+  PERSIST_REVAMPED_V_PAINT=""
+}
+
+persist_await_prompt() {
+  persist_await_prompt_tries=0
+  while [ "${persist_await_prompt_tries}" -lt "${PERSIST_REVAMPED_SHELL_TRIES}" ]; do
+    persist_await_prompt_x=$(tmux display-message -p -t "$1" '#{cursor_x}' 2>/dev/null) || persist_await_prompt_x=0
+    [ "${persist_await_prompt_x}" = 0 ] || return 0
+    persist_await_prompt_tries=$((persist_await_prompt_tries + 1))
+    sleep 0.1
+  done
 }
 
 persist_restore_panes() {

@@ -34,6 +34,14 @@ pane_shows() {
 
 T=$'\t'
 
+slow_shell() {
+  cat >"${BATS_TEST_TMPDIR}/slow.rc" <<'SLOW'
+persist_slow=0
+while [ "${persist_slow}" -lt 900000 ]; do persist_slow=$((persist_slow + 1)); done
+SLOW
+  tmux set-option -g default-command "env PS1='$ ' ENV='${BATS_TEST_TMPDIR}/slow.rc' dash"
+}
+
 @test "restore - a file the bash version wrote restores windows, panes and paths with a space, a quote and a hash" {
   # Arrange
   mkdir -p "${WORK:?}/dir with 'quote' and #hash"
@@ -310,6 +318,34 @@ T=$'\t'
   wait_for pane_shows test:7 '$ vim -c x notes.txt'
   run tmux capture-pane -p -t test:7
   [[ "${output}" != *"vim stand-in"* ]]
+}
+
+@test "restore - a typed line waits for the prompt of a shell that is slow to start" {
+  # Arrange
+  persist_stand_in vim 'echo "vim stand-in: $*"'
+  slow_shell
+  synth_save "window${T}test${T}7${T}w${T}1${T}${T}0" "pane${T}test${T}7${T}0${T}1${T}${WORK}${T}vim${T}${T}vim -c x notes.txt"
+
+  # Act
+  tool restore
+
+  # Assert
+  wait_for pane_shows test:7 '$ vim -c x notes.txt'
+}
+
+@test "restore - a typed line after a repaint shows at the prompt under the saved screen" {
+  # Arrange
+  persist_stand_in vim 'echo "vim stand-in: $*"'
+  persist_stand_in clear 'sleep 0.5; printf "\033[H\033[2J"'
+  slow_shell
+  synth_save "window${T}test${T}7${T}w${T}1${T}${T}0" "pane${T}test${T}7${T}0${T}1${T}${WORK}${T}vim${T}saved screen line${T}vim -c x notes.txt"
+
+  # Act
+  tool restore
+
+  # Assert
+  wait_for pane_shows test:7 '$ vim -c x notes.txt'
+  pane_shows test:7 'saved screen line'
 }
 
 @test "restore - a program that is neither a viewer nor listed is typed at the prompt and not run" {
