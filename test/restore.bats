@@ -61,10 +61,8 @@ SLOW
   tmux_out="$(tr '\n' ' ' <<<"${tmux_out_in}")"
   actual="${tmux_out}"
   [[ "${actual}" == "0:main 1:logs " ]]
-  actual="$(tmux display-message -p -t alpha:1 '#{pane_current_path}')"
-  [[ "${actual}" == "${WORK}/dir with 'quote' and #hash" ]]
-  actual="$(tmux display-message -p -t alpha:0 '#{pane_current_path}')"
-  [[ "${actual}" == "${WORK}" ]]
+  wait_for path_is alpha:1 "${WORK}/dir with 'quote' and #hash"
+  wait_for path_is alpha:0 "${WORK}"
 }
 
 @test "restore - a file with no header from the first versions restores too" {
@@ -164,12 +162,10 @@ SLOW
   tool restore
 
   # Assert
-  local tmux_out
-  local tmux_out_in
-  tmux_out_in="$(tmux list-panes -t duo:0 -F '#{pane_index} #{pane_current_path}')"
-  tmux_out="$(tr '\n' ' ' <<<"${tmux_out_in}")"
-  actual="${tmux_out}"
-  [[ "${actual}" == "0 ${WORK} 1 ${WORK}/second " ]]
+  wait_for path_is duo:0.0 "${WORK}"
+  wait_for path_is duo:0.1 "${WORK}/second"
+  actual="$(tmux display-message -p -t duo:0 '#{window_panes}')"
+  [[ "${actual}" == 2 ]]
   actual="$(tmux display-message -p -t duo:0 '#{pane_index}')"
   [[ "${actual}" == 1 ]]
 }
@@ -469,9 +465,8 @@ SLOW
   tool restore
 
   # Assert
-  actual="$(tmux display-message -p -t test:7 '#{pane_current_path}')"
   actual_2="$(cd "${HOME}/proj" && pwd -P)"
-  [[ "${actual}" == "${actual_2}" ]]
+  wait_for path_is test:7 "${actual_2}"
 }
 
 @test "restore - hooks run around a restore" {
@@ -639,8 +634,9 @@ resurrect_save() {
 
   # Assert
   [[ "${status}" -eq 0 ]]
-  actual="$(tmux display-message -p -t work:1 '#{window_name} #{pane_current_path}')"
-  [[ "${actual}" == "logs ${WORK}/my dir" ]]
+  actual="$(tmux display-message -p -t work:1 '#{window_name}')"
+  [[ "${actual}" == logs ]]
+  wait_for path_is work:1 "${WORK}/my dir"
 }
 
 @test "restore - import reads tmux-resurrect's last file from its own folder by default" {

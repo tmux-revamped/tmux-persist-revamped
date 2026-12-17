@@ -73,6 +73,7 @@ window_records() {
   [[ "${output}" == Restored.* ]]
   local pane_paths_out
   local pane_paths_out_in
+  wait_for paths_settled
   pane_paths_out_in="$(pane_paths)"
   pane_paths_out="$(grep -v '^test:' <<<"${pane_paths_out_in}")"
   actual="${pane_paths_out}"

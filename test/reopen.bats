@@ -82,8 +82,7 @@ reopen_on_tty() {
   [[ "${output}" == "Reopened. The window test:logs is back." ]]
   actual="$(window_names)"
   [[ "${actual}" == $'test:0:main\ntest:2:logs' ]]
-  actual="$(tmux display-message -p -t test:2 '#{pane_current_path}')"
-  [[ "${actual}" == "${WORK}/logs" ]]
+  wait_for path_is test:2 "${WORK}/logs"
 }
 
 @test "reopen - a closed pane comes back beside its neighbour in its folder" {
@@ -96,8 +95,7 @@ reopen_on_tty() {
   # Assert
   [[ "${status}" -eq 0 ]]
   [[ "${output}" == "Reopened. A pane of test:main is back." ]]
-  actual="$(pane_paths)"
-  [[ "${actual}" == "test:0.0 ${WORK}"$'\n'"test:0.1 ${WORK}/notes" ]]
+  wait_for paths_are "test:0.0 ${WORK}"$'\n'"test:0.1 ${WORK}/notes"
 }
 
 @test "reopen - a closed pane starts its program again when the program is on the replay list" {
@@ -132,8 +130,7 @@ reopen_on_tty() {
 
   # Assert
   [[ "${status}" -eq 0 ]]
-  actual="$(pane_paths)"
-  [[ "${actual}" == "test:0.0 ${WORK}"$'\n'"test:0.1 ${WORK}/notes" ]]
+  wait_for paths_are "test:0.0 ${WORK}"$'\n'"test:0.1 ${WORK}/notes"
 }
 
 @test "reopen - an item that is back leaves the list, and the next reopen finds the older one" {

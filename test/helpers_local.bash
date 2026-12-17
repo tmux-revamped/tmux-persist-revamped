@@ -191,6 +191,25 @@ build_layout() {
   tmux split-window -d -h -t alpha:3
   tmux select-pane -t alpha:3.1
   tmux select-window -t alpha:3
+  wait_for paths_settled
+}
+
+paths_settled() {
+  local paths
+  paths="$(tmux list-panes -a -F 'x#{pane_current_path}')"
+  [[ $'\n'"${paths}"$'\n' != *$'\nx\n'* ]]
+}
+
+path_is() {
+  local actual
+  actual="$(tmux display-message -p -t "$1" '#{pane_current_path}')"
+  [[ "${actual}" == "$2" ]]
+}
+
+paths_are() {
+  local actual
+  actual="$(pane_paths)"
+  [[ "${actual}" == "$1" ]]
 }
 
 pane_paths() {
