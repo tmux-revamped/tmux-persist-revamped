@@ -1,6 +1,6 @@
-<div align="center">
+<h1 align="center">tmux-persist-revamped</h1>
 
-# tmux-persist-revamped
+<div align="center">
 
 <strong>Save every tmux session, window and pane, auto-save on a timer, and restore it all after a reboot.</strong>
 
@@ -44,7 +44,7 @@ OK   3 pane record(s)
 ### Prerequisites
 
 | Tool | Version | Used for |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | tmux | 3.2 or later | the family floor |
 | gum | optional | the menu, tables and colours of `persist-revamped`; without it every command prints plain text |
 | fzf | optional | the slot picker when gum is missing |
@@ -94,7 +94,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 Every action is also a command, so a key, a popup and a script reach the same code.
 
 | Command | Action |
-|:---|:---|
+| :--- | :--- |
 | `apply` | Bind the keys, set the event hooks and start the timed save. The entry point runs it |
 | `save [slot]` | Save now, into a named slot when one is given |
 | `restore [slot]` | Restore the last save or a named slot. With nothing saved it says so in a tmux message |
@@ -124,7 +124,7 @@ Every action is also a command, so a key, a popup and a script reach the same co
 Set any option in `~/.tmux.conf` before the plugin loads. The tool takes each one as a long option with dashes, such as `--scope-socket`, and from the environment as `PERSIST_REVAMPED_SCOPE_SOCKET`. The command line wins over the environment, the environment over the tmux option, and the tmux option over the default. An option set to nothing in tmux means its default.
 
 | Option | Default | Meaning |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | `@persist_revamped_interval` | `15` | Minutes between timed saves. `0` turns the timed save off |
 | `@persist_revamped_watch` | `10` | Seconds between two checks for a new, closed, moved or renamed session, window or pane, a new folder or a new program. A check that finds one saves at once. `0` turns the check off |
 | `@persist_revamped_dir` | none | Save folder, `$XDG_STATE_HOME/tmux/persist` by default. A leading `~` is expanded, and so are `$HOME` and `$HOSTNAME` |
@@ -162,7 +162,7 @@ The built-in viewers are `vi vim nvim view gvim mvim emacs nano hx less more man
 ## Key bindings
 
 | Key | Action | Option |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | `prefix + C-s` | Save | `@persist_revamped_save_key` |
 | `prefix + C-r` | Restore the last save | `@persist_revamped_restore_key` |
 | unbound | Pick a slot in a popup | `@persist_revamped_pick_key` |
@@ -249,19 +249,19 @@ The built-in viewers are `vi vim nvim view gvim mvim emacs nano hx less more man
 The plugin is POSIX `sh`. CI runs every suite on each row below.
 
 | Shell | Status |
-|:---|:---|
+| :--- | :--- |
 | `dash`, `/bin/sh` on macOS | Supported |
 | `bash` 3.2 and 5.x, the system's `zsh` and Homebrew's | Supported |
 
 | System | Status |
-|:---|:---|
+| :--- | :--- |
 | macOS | Tahoe on Apple Silicon and Intel, with the tools it ships, Homebrew's GNU tools and Homebrew's uutils |
 | Linux | Ubuntu 26.04 on x86_64 and arm64, with GNU coreutils, uutils and BusyBox |
 
 ## Development
 
 | Command | What it runs |
-|:---|:---|
+| :--- | :--- |
 | `make fmt` | shfmt `-i 2` on every script |
 | `make lint` | shfmt, ShellCheck, mandoc, yamllint, actionlint, ruff, ruby, jq, gawk and vhs, at zero findings |
 | `make test` | The bats suites under the system `sh` |
@@ -288,7 +288,7 @@ This plugin is one member of the tmux-revamped family. Every member carries the 
 A defect found in one member is hunted across all of them before the fix is called done.
 
 | Member | What it does |
-|---|---|
+| --- | --- |
 | [`tmux-autoreload-revamped`](https://github.com/tmux-revamped/tmux-autoreload-revamped) | Edit your tmux config, save, and watch it reload itself, no key, no command |
 | [`tmux-battery-revamped`](https://github.com/tmux-revamped/tmux-battery-revamped) | Battery status for your tmux status bar, without ever blocking the status render |
 | [`tmux-bluetooth-revamped`](https://github.com/tmux-revamped/tmux-bluetooth-revamped) | Every connected Bluetooth device and its battery in your tmux status bar, without blocking the render |

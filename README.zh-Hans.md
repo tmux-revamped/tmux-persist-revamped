@@ -1,6 +1,6 @@
-<div align="center">
+<h1 align="center">tmux-persist-revamped</h1>
 
-# tmux-persist-revamped
+<div align="center">
 
 <strong>保存 tmux 的所有会话、窗口和窗格，按定时器自动保存，并在重启后全部恢复。</strong>
 
@@ -44,7 +44,7 @@ OK   3 pane record(s)
 ### 前提条件
 
 | 工具 | 版本 | 用途 |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | tmux | 3.2 或更高 | 家族的最低版本 |
 | gum | 可选 | `persist-revamped` 的菜单、表格和颜色；没有它时所有命令都输出纯文本 |
 | fzf | 可选 | 没有 gum 时的槽位选择器 |
@@ -94,7 +94,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 每个操作也是一个命令，所以按键、弹出窗口和脚本都走同一份代码。
 
 | 命令 | 作用 |
-|:---|:---|
+| :--- | :--- |
 | `apply` | 绑定按键，设置事件钩子，并启动定时保存。入口脚本会运行它 |
 | `save [slot]` | 立即保存；给出名称时保存到该槽位 |
 | `restore [slot]` | 恢复最近一次保存或指定槽位。没有保存时会用 tmux 消息说明 |
@@ -124,7 +124,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 在插件加载之前，在 `~/.tmux.conf` 中设置选项。工具以带连字符的长选项接收每一项，例如 `--scope-socket`，也从环境变量接收，例如 `PERSIST_REVAMPED_SCOPE_SOCKET`。命令行优先于环境变量，环境变量优先于 tmux 选项，tmux 选项优先于默认值。在 tmux 中设为空的选项表示使用默认值。
 
 | 选项 | 默认值 | 含义 |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | `@persist_revamped_interval` | `15` | 定时保存的间隔，单位为分钟。`0` 关闭定时保存 |
 | `@persist_revamped_watch` | `10` | 检查会话、窗口或窗格的新增、关闭、移动、改名，以及文件夹或程序变化的间隔，单位为秒。发现变化立即保存。`0` 关闭检查 |
 | `@persist_revamped_dir` | 无 | 保存文件夹，默认为 `$XDG_STATE_HOME/tmux/persist`。开头的 `~` 会展开，`$HOME` 和 `$HOSTNAME` 也会 |
@@ -162,7 +162,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 ## 快捷键
 
 | 按键 | 作用 | 选项 |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | `prefix + C-s` | 保存 | `@persist_revamped_save_key` |
 | `prefix + C-r` | 恢复最近一次保存 | `@persist_revamped_restore_key` |
 | 未绑定 | 在弹出窗口中选择槽位 | `@persist_revamped_pick_key` |
@@ -249,19 +249,19 @@ set -g @persist_revamped_processes 'lazygit k9s'
 插件是 POSIX `sh`。CI 在下面每一行上运行全部测试套件。
 
 | Shell | 状态 |
-|:---|:---|
+| :--- | :--- |
 | `dash`、macOS 上的 `/bin/sh` | 支持 |
 | `bash` 3.2 和 5.x、系统自带的 `zsh` 和 Homebrew 的 `zsh` | 支持 |
 
 | 系统 | 状态 |
-|:---|:---|
+| :--- | :--- |
 | macOS | Apple Silicon 和 Intel 上的 Tahoe，使用系统自带工具、Homebrew 的 GNU 工具和 Homebrew 的 uutils |
 | Linux | x86_64 和 arm64 上的 Ubuntu 26.04，使用 GNU coreutils、uutils 和 BusyBox |
 
 ## 开发
 
 | 命令 | 运行内容 |
-|:---|:---|
+| :--- | :--- |
 | `make fmt` | 对每个脚本运行 shfmt `-i 2` |
 | `make lint` | shfmt、ShellCheck、mandoc、yamllint、actionlint、ruff、ruby、jq、gawk 和 vhs，零发现 |
 | `make test` | 在系统 `sh` 下运行 bats 测试套件 |
@@ -288,7 +288,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 在一个成员中发现的缺陷，要在全部成员中排查之后才算修复完成。
 
 | 成员 | 功能 |
-|---|---|
+| --- | --- |
 | [`tmux-autoreload-revamped`](https://github.com/tmux-revamped/tmux-autoreload-revamped) | 编辑并保存 tmux 配置后，它会自动重新加载，无需按键，也无需命令 |
 | [`tmux-battery-revamped`](https://github.com/tmux-revamped/tmux-battery-revamped) | 在 tmux 状态栏显示电池状态，从不阻塞状态栏渲染 |
 | [`tmux-bluetooth-revamped`](https://github.com/tmux-revamped/tmux-bluetooth-revamped) | 在 tmux 状态栏显示每个已连接的蓝牙设备及其电量，不阻塞渲染 |

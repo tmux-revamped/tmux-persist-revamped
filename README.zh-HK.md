@@ -1,6 +1,6 @@
-<div align="center">
+<h1 align="center">tmux-persist-revamped</h1>
 
-# tmux-persist-revamped
+<div align="center">
 
 <strong>儲存 tmux 的所有工作階段、視窗及窗格，按計時器自動儲存，並在重新開機後全部還原。</strong>
 
@@ -44,7 +44,7 @@ OK   3 pane record(s)
 ### 前置條件
 
 | 工具 | 版本 | 用途 |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | tmux | 3.2 或更新 | 家族的最低版本 |
 | gum | 選用 | `persist-revamped` 的選單、表格和顏色；沒有它時所有指令都輸出純文字 |
 | fzf | 選用 | 沒有 gum 時的槽位選擇器 |
@@ -94,7 +94,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 每個操作也是一個指令，所以按鍵、彈出視窗和指令碼都走同一份程式碼。
 
 | 指令 | 作用 |
-|:---|:---|
+| :--- | :--- |
 | `apply` | 綁定按鍵，設定事件掛鉤，並啟動計時儲存。入口指令碼會執行它 |
 | `save [slot]` | 即時儲存；給出名稱時儲存到該槽位 |
 | `restore [slot]` | 還原最近一次儲存或指定槽位。沒有儲存時會用 tmux 訊息說明 |
@@ -124,7 +124,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 在插件載入之前，在 `~/.tmux.conf` 中設定選項。工具以帶連字號的長選項接收每一項，例如 `--scope-socket`，也從環境變數接收，例如 `PERSIST_REVAMPED_SCOPE_SOCKET`。指令列優先於環境變數，環境變數優先於 tmux 選項，tmux 選項優先於預設值。在 tmux 中設為空的選項表示使用預設值。
 
 | 選項 | 預設值 | 含義 |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | `@persist_revamped_interval` | `15` | 計時儲存的間隔，單位為分鐘。`0` 關閉計時儲存 |
 | `@persist_revamped_watch` | `10` | 檢查工作階段、視窗或窗格的新增、關閉、移動、改名，以及資料夾或程式變化的間隔，單位為秒。發現變化即時儲存。`0` 關閉檢查 |
 | `@persist_revamped_dir` | 無 | 儲存資料夾，預設為 `$XDG_STATE_HOME/tmux/persist`。開頭的 `~` 會展開，`$HOME` 和 `$HOSTNAME` 也會 |
@@ -162,7 +162,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 ## 快速鍵
 
 | 按鍵 | 作用 | 選項 |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | `prefix + C-s` | 儲存 | `@persist_revamped_save_key` |
 | `prefix + C-r` | 還原最近一次儲存 | `@persist_revamped_restore_key` |
 | 未綁定 | 在彈出視窗中選擇槽位 | `@persist_revamped_pick_key` |
@@ -249,19 +249,19 @@ set -g @persist_revamped_processes 'lazygit k9s'
 插件是 POSIX `sh`。CI 在下面每一行上執行全部測試套件。
 
 | Shell | 狀態 |
-|:---|:---|
+| :--- | :--- |
 | `dash`、macOS 上的 `/bin/sh` | 支援 |
 | `bash` 3.2 和 5.x、系統內建的 `zsh` 和 Homebrew 的 `zsh` | 支援 |
 
 | 系統 | 狀態 |
-|:---|:---|
+| :--- | :--- |
 | macOS | Apple Silicon 和 Intel 上的 Tahoe，使用系統內建工具、Homebrew 的 GNU 工具和 Homebrew 的 uutils |
 | Linux | x86_64 和 arm64 上的 Ubuntu 26.04，使用 GNU coreutils、uutils 和 BusyBox |
 
 ## 開發
 
 | 指令 | 執行內容 |
-|:---|:---|
+| :--- | :--- |
 | `make fmt` | 對每個指令碼執行 shfmt `-i 2` |
 | `make lint` | shfmt、ShellCheck、mandoc、yamllint、actionlint、ruff、ruby、jq、gawk 和 vhs，零發現 |
 | `make test` | 在系統 `sh` 下執行 bats 測試套件 |
@@ -288,7 +288,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 在一個成員中發現的缺陷，要在全部成員中排查後才算修正完成。
 
 | 成員 | 功能 |
-|---|---|
+| --- | --- |
 | [`tmux-autoreload-revamped`](https://github.com/tmux-revamped/tmux-autoreload-revamped) | 編輯並儲存 tmux 設定後，它會自動重新載入，毋須按鍵，也毋須指令 |
 | [`tmux-battery-revamped`](https://github.com/tmux-revamped/tmux-battery-revamped) | 在 tmux 狀態列顯示電池狀態，從不阻塞狀態列繪製 |
 | [`tmux-bluetooth-revamped`](https://github.com/tmux-revamped/tmux-bluetooth-revamped) | 在 tmux 狀態列顯示每部已連接的藍牙裝置及其電量，不阻塞繪製 |

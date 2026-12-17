@@ -1,6 +1,6 @@
-<div align="center">
+<h1 align="center">tmux-persist-revamped</h1>
 
-# tmux-persist-revamped
+<div align="center">
 
 <strong>tmuxのすべてのセッション、ウィンドウ、ペインを保存し、タイマーで自動保存して、再起動後にすべて復元します。</strong>
 
@@ -44,7 +44,7 @@ OK   3 pane record(s)
 ### 前提条件
 
 | ツール | バージョン | 用途 |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | tmux | 3.2 以降 | ファミリーの下限 |
 | gum | 任意 | `persist-revamped` のメニュー、表、色。ない場合はすべてのコマンドがプレーンテキストで出力します |
 | fzf | 任意 | gum がないときのスロット選択 |
@@ -94,7 +94,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 すべての操作はコマンドでもあるため、キー、ポップアップ、スクリプトは同じコードに届きます。
 
 | コマンド | 動作 |
-|:---|:---|
+| :--- | :--- |
 | `apply` | キーを割り当て、イベントフックを設定し、タイマー保存を始めます。エントリポイントが実行します |
 | `save [slot]` | 今すぐ保存します。名前を渡すとそのスロットに保存します |
 | `restore [slot]` | 最後の保存または名前付きスロットを復元します。何も保存がないときは tmux のメッセージで知らせます |
@@ -124,7 +124,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 プラグインを読み込む前に、`~/.tmux.conf` でオプションを設定します。ツールは各オプションを `--scope-socket` のようなダッシュ付きの長いオプションと、`PERSIST_REVAMPED_SCOPE_SOCKET` のような環境変数で受け取ります。コマンドラインが環境変数に、環境変数が tmux オプションに、tmux オプションがデフォルトに優先します。tmux で空に設定したオプションはデフォルトを意味します。
 
 | オプション | デフォルト | 意味 |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | `@persist_revamped_interval` | `15` | タイマー保存の間隔（分）。`0` でタイマー保存をオフにします |
 | `@persist_revamped_watch` | `10` | セッション、ウィンドウ、ペインの追加、削除、移動、名前の変更と、フォルダーやプログラムの変化を確かめる間隔（秒）。変化があればすぐに保存します。`0` で確認をオフにします |
 | `@persist_revamped_dir` | なし | 保存フォルダー。デフォルトは `$XDG_STATE_HOME/tmux/persist`。先頭の `~` と `$HOME`、`$HOSTNAME` は展開されます |
@@ -162,7 +162,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 ## キーバインド
 
 | キー | 動作 | オプション |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | `prefix + C-s` | 保存 | `@persist_revamped_save_key` |
 | `prefix + C-r` | 最後の保存を復元 | `@persist_revamped_restore_key` |
 | 未割り当て | ポップアップでスロットを選ぶ | `@persist_revamped_pick_key` |
@@ -249,19 +249,19 @@ set -g @persist_revamped_processes 'lazygit k9s'
 プラグインは POSIX `sh` です。CI は下の各行ですべてのスイートを実行します。
 
 | シェル | 状態 |
-|:---|:---|
+| :--- | :--- |
 | `dash`、macOS の `/bin/sh` | 対応 |
 | `bash` 3.2 と 5.x、標準の `zsh` と Homebrew の `zsh` | 対応 |
 
 | システム | 状態 |
-|:---|:---|
+| :--- | :--- |
 | macOS | Apple Silicon と Intel 上の Tahoe。標準のツール、Homebrew の GNU ツール、Homebrew の uutils |
 | Linux | x86_64 と arm64 上の Ubuntu 26.04。GNU coreutils、uutils、BusyBox |
 
 ## 開発
 
 | コマンド | 実行内容 |
-|:---|:---|
+| :--- | :--- |
 | `make fmt` | すべてのスクリプトに shfmt `-i 2` |
 | `make lint` | shfmt、ShellCheck、mandoc、yamllint、actionlint、ruff、ruby、jq、gawk、vhs を検出ゼロで |
 | `make test` | 標準の `sh` で bats スイート |
@@ -288,7 +288,7 @@ macOS では、`brew bundle` がこれらのターゲットが呼ぶツールを
 あるメンバーで見つかった不具合は、修正完了とする前に全メンバーで同じ不具合を探します。
 
 | メンバー | 機能 |
-|---|---|
+| --- | --- |
 | [`tmux-autoreload-revamped`](https://github.com/tmux-revamped/tmux-autoreload-revamped) | tmuxの設定を編集して保存するだけで、キーもコマンドも使わずに自動で再読み込みされます |
 | [`tmux-battery-revamped`](https://github.com/tmux-revamped/tmux-battery-revamped) | tmuxのステータスバーに電池の状態を表示し、ステータスの描画を一切止めません |
 | [`tmux-bluetooth-revamped`](https://github.com/tmux-revamped/tmux-bluetooth-revamped) | 接続中のすべてのBluetooth機器とその電池残量をtmuxのステータスバーに表示し、描画を止めません |
