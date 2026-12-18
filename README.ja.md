@@ -255,7 +255,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 
 | システム | 状態 |
 | :--- | :--- |
-| macOS | Apple Silicon と Intel 上の Tahoe。標準のツール、Homebrew の GNU ツール、Homebrew の uutils |
+| macOS | Apple Silicon 上の Tahoe。標準のツール、Homebrew の GNU ツール、Homebrew の uutils |
 | Linux | x86_64 と arm64 上の Ubuntu 26.04。GNU coreutils、uutils、BusyBox |
 
 ## 開発
