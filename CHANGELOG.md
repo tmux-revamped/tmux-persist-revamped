@@ -1,5 +1,27 @@
 # Changelog
 
+## [3.0.0](https://github.com/tmux-revamped/tmux-persist-revamped/compare/v2.0.0...v3.0.0) (2026-12-18)
+
+* feat!: add loss guard, watch, reopen and history ([b5b9822](https://github.com/tmux-revamped/tmux-persist-revamped/commit/b5b9822df631bcd23055643a95c27757fc1e7464))
+
+### Bug Fixes
+
+* offer no file after a fish option's value ([7a06c8c](https://github.com/tmux-revamped/tmux-persist-revamped/commit/7a06c8ca6a2e28260544776bede0312814c5b23d))
+* type a restored line after the shell prompt ([8c5006e](https://github.com/tmux-revamped/tmux-persist-revamped/commit/8c5006eb64295c5cb4f7da59c295515d1b5c47b5))
+
+### Features
+
+* add import, session globs and scrollback ([abc1a3b](https://github.com/tmux-revamped/tmux-persist-revamped/commit/abc1a3b78923ca78b38f5b635cb3184b693f4c11))
+* guard session names and restart ssh logins ([8347998](https://github.com/tmux-revamped/tmux-persist-revamped/commit/83479986ee6c8ea387e120122ebc171b6c9676c7))
+* match codex and opencode sessions by pane ([303bfda](https://github.com/tmux-revamped/tmux-persist-revamped/commit/303bfda9a8cd1437a7cc748bd3fc8e9ca0052b47))
+* reuse the capture of a pane with no output ([aaf4498](https://github.com/tmux-revamped/tmux-persist-revamped/commit/aaf44987b30d44f58330190c68a7206c0823c7d5))
+
+### BREAKING CHANGES
+
+* ssh, mosh and watch left the default processes
+list, so a restore types their saved line at the prompt instead of
+running it. Add them to @persist_revamped_processes to run them again.
+
 ## [2.0.0](https://github.com/tmux-revamped/tmux-persist-revamped/compare/v1.5.3...v2.0.0) (2026-12-03)
 
 * feat!: rewrite the plugin in POSIX sh ([38ece2f](https://github.com/tmux-revamped/tmux-persist-revamped/commit/38ece2fad572443d823ffde26f48f36f8c784cc7))
