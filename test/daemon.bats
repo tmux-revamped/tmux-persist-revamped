@@ -2,6 +2,8 @@
 
 # shellcheck source=test/helpers.bash
 source "${BATS_TEST_DIRNAME:-.}/helpers.bash"
+# shellcheck source=test/persist_helpers.bash
+source "${BATS_TEST_DIRNAME:-.}/persist_helpers.bash"
 # shellcheck source=test/tmux_helpers.bash
 source "${BATS_TEST_DIRNAME:-.}/tmux_helpers.bash"
 
