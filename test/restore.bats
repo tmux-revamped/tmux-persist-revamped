@@ -38,8 +38,11 @@ T=$'\t'
 
 slow_shell() {
   cat >"${BATS_TEST_TMPDIR}/slow.rc" <<'SLOW'
-persist_slow=0
-while [ "${persist_slow}" -lt 900000 ]; do persist_slow=$((persist_slow + 1)); done
+persist_slow_end=$(($(date +%s) + 2))
+while [ "$(date +%s)" -lt "${persist_slow_end}" ]; do
+  persist_slow=0
+  while [ "${persist_slow}" -lt 20000 ]; do persist_slow=$((persist_slow + 1)); done
+done
 SLOW
   tmux set-option -g default-command "env PS1='$ ' ENV='${BATS_TEST_TMPDIR}/slow.rc' dash"
 }
