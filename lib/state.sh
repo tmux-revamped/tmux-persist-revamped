@@ -33,9 +33,10 @@ boot_command	new-session -d
 boot_label	tmux-persist-revamped
 save_key	C-s
 restore_key	C-r
-pick_key'
-PERSIST_REVAMPED_NAMES='interval watch dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args scrollback track ignore ai_resume redact backups event_debounce loss_grace pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label save_key restore_key pick_key'
-PERSIST_REVAMPED_CARRIED='interval watch dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args scrollback track ignore ai_resume redact backups event_debounce loss_grace pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label'
+pick_key
+notify	0'
+PERSIST_REVAMPED_NAMES='interval watch dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args scrollback track ignore ai_resume redact backups event_debounce loss_grace pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label save_key restore_key pick_key notify'
+PERSIST_REVAMPED_CARRIED='interval watch dir scope_socket halt_file processes restore_on_start boot_grace capture_panes capture_args scrollback track ignore ai_resume redact backups event_debounce loss_grace pre_save_hook post_save_hook pre_restore_hook post_restore_hook rewrite_home vim_sessions stale_secs boot boot_command boot_label notify'
 PERSIST_REVAMPED_KINDS='interval	number
 watch	number
 scope_socket	on off
@@ -51,7 +52,8 @@ loss_grace	number
 rewrite_home	on off
 vim_sessions	on off
 stale_secs	number
-boot	on off'
+boot	on off
+notify	0 1'
 PERSIST_REVAMPED_DEFAULT_SAVE_KEY='C-s'
 PERSIST_REVAMPED_DEFAULT_RESTORE_KEY='C-r'
 PERSIST_REVAMPED_DEFAULT_LABEL='tmux-persist-revamped'

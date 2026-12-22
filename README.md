@@ -147,6 +147,7 @@ Set any option in `~/.tmux.conf` before the plugin loads. The tool takes each on
 | `@persist_revamped_event_debounce` | `0` | Seconds. Above `0`, closing a session or window saves at most once per period |
 | `@persist_revamped_loss_grace` | `15` | Seconds. A timed or event save that only removes windows or panes waits until the loss has lasted this long, so a shutdown never replaces a full save. `0` saves it at once |
 | `@persist_revamped_stale_secs` | `0` | `verify` warns about a save older than this many seconds. `0` turns the check off |
+| `@persist_revamped_notify` | `0` | `1` sends a desktop notification titled "Save failed", with the reason, when a save fails; a later save that succeeds sends none. It needs `notify-send` on Linux or `osascript` on macOS |
 | `@persist_revamped_vim_sessions` | `off` | `on` reopens vim, nvim, vi, gvim or mvim with `-S` when `Session.vim` is in the pane's folder |
 | `@persist_revamped_rewrite_home` | `off` | `on` rewrites the saved home folder to the current one, for a save moved between machines |
 | `@persist_revamped_save_key` | `C-s` | Prefix key that saves. `off` binds none |

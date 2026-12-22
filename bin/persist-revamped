@@ -109,6 +109,8 @@ options:
   --rewrite-home on|off       rewrite the saved home folder to this one
   --vim-sessions on|off       start vim with Session.vim when it exists
   --stale-secs SECONDS        verify warns on a save older than this
+  --notify 0|1                1 sends a desktop notification when a save
+                              fails
   --boot on|off               keep the login agent installed
   --boot-command COMMAND      the tmux arguments the login agent runs
   --boot-label LABEL          the login agent label
@@ -156,6 +158,8 @@ tmux options:
   @persist_revamped_rewrite_home       rewrite the home folder (default off)
   @persist_revamped_vim_sessions       reopen vim sessions (default off)
   @persist_revamped_stale_secs         verify age limit (default 0)
+  @persist_revamped_notify             1 notifies when a save fails
+                                       (default 0)
   @persist_revamped_boot               login agent installed (default off)
   @persist_revamped_boot_command       login agent arguments
                                        (default new-session -d)
@@ -276,6 +280,7 @@ persist_revamped_doctor() {
   persist_revamped_doctor_tool bash "hooks run in bash when it is installed, else in sh" || return
   persist_revamped_doctor_save || return
   persist_revamped_doctor_boot
+  revamped_doctor_notifier
   persist_revamped_doctor_settings || return
   persist_revamped_doctor_keys || return
   revamped_doctor_gum || return

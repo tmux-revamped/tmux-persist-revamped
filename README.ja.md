@@ -147,6 +147,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_event_debounce` | `0` | 秒数。`0` より大きいと、セッションやウィンドウを閉じたときの保存は期間に一度までになります |
 | `@persist_revamped_loss_grace` | `15` | 秒数。ウィンドウやペインが減るだけの定期保存とイベント保存は、その状態がこの秒数続くまで待つので、シャットダウン中の保存が完全な保存を置き換えることはありません。`0` ですぐに保存します |
 | `@persist_revamped_stale_secs` | `0` | `verify` がこの秒数より古い保存を警告します。`0` でチェックをオフにします |
+| `@persist_revamped_notify` | `0` | `1` にすると、保存に失敗したときに理由を添えたタイトル "Save failed" のデスクトップ通知を送ります。その後の保存が成功しても通知はありません。Linux では `notify-send`、macOS では `osascript` が必要です |
 | `@persist_revamped_vim_sessions` | `off` | `on` で、ペインのフォルダーに `Session.vim` があるとき vim、nvim、vi、gvim、mvim を `-S` 付きで開き直します |
 | `@persist_revamped_rewrite_home` | `off` | `on` で保存されたホームフォルダーを現在のものに書き換えます。マシン間で移した保存向けです |
 | `@persist_revamped_save_key` | `C-s` | 保存するプレフィックスキー。`off` で何も割り当てません |

@@ -15,6 +15,8 @@ PERSIST_REVAMPED_PERSIST_LOADED=1
 . "${REVAMPED_LIB}/tmux.sh"
 # shellcheck source=SCRIPTDIR/../lib/log.sh
 . "${REVAMPED_LIB}/log.sh"
+# shellcheck source=SCRIPTDIR/../lib/notify.sh
+. "${REVAMPED_LIB}/notify.sh"
 # shellcheck source=SCRIPTDIR/../lib/ticker.sh
 . "${REVAMPED_LIB}/ticker.sh"
 # shellcheck source=SCRIPTDIR/../lib/guard.sh
@@ -448,8 +450,15 @@ ${persist_rotate_victims}
 EOT
 }
 
+persist_alert() {
+  persist_opt notify || return
+  [ "${PERSIST_REVAMPED_OUT}" = 1 ] || return 0
+  revamped_notify_send "Save failed" "$1"
+}
+
 persist_save_failed() {
   revamped_log_error persist_save "$1" || return
+  persist_alert "$1" || return
   return 1
 }
 

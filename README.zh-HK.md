@@ -147,6 +147,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 | `@persist_revamped_event_debounce` | `0` | 秒數。大於 `0` 時，關閉工作階段或視窗最多每個週期儲存一次 |
 | `@persist_revamped_loss_grace` | `15` | 秒數。只減少視窗或窗格的定時儲存和事件儲存，要等這種狀態持續這麼久才寫入，所以關機過程不會覆蓋完整的儲存。`0` 即時儲存 |
 | `@persist_revamped_stale_secs` | `0` | `verify` 對早於此秒數的儲存發出警告。`0` 關閉檢查 |
+| `@persist_revamped_notify` | `0` | `1` 在儲存失敗時發送標題為 "Save failed" 並附上原因的桌面通知；之後儲存成功不再發送。Linux 上需要 `notify-send`，macOS 上需要 `osascript` |
 | `@persist_revamped_vim_sessions` | `off` | `on` 在窗格的資料夾中有 `Session.vim` 時，用 `-S` 重新開啟 vim、nvim、vi、gvim 或 mvim |
 | `@persist_revamped_rewrite_home` | `off` | `on` 把儲存的主目錄改寫為目前的主目錄，用於在電腦之間移動的儲存 |
 | `@persist_revamped_save_key` | `C-s` | 用於儲存的 prefix 鍵。`off` 不綁定任何鍵 |

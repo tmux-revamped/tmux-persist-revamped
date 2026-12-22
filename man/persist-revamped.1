@@ -286,6 +286,9 @@ Key that restores. Default C\-r.
 .B @persist_revamped_pick_key
 Key of the slot picker. No default. A key set to off binds nothing.
 .TP
+.B @persist_revamped_notify
+1 sends a desktop notification titled Save failed, with the reason, when a save fails. A save that succeeds afterwards sends none. The default is 0.
+.TP
 .B @persist_revamped_enable_logging
 1 writes errors to
 .IR ~/.tmux/persist-revamped-logs .

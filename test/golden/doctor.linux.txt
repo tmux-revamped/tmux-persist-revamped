@@ -7,6 +7,7 @@ save folder        ok       <path>
 default save       warn     none yet, press the save key or run persist-revamped save
 restore            ok       no halt file at <path>
 login agent        warn     not installed, set @persist_revamped_boot to on
+notifier           warn     no osascript or notify-send, so notifications stay in the status line
 settings           ok       every option holds a value it knows
 keys               ok       every key it binds is free or its own
 gum                ok       <path>
