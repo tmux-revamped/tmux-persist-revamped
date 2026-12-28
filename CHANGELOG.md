@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.1.0](https://github.com/tmux-revamped/tmux-persist-revamped/compare/v3.0.0...v3.1.0) (2026-12-28)
+
+### Bug Fixes
+
+* **agent:** record PATH in the login agent ([ec09b9a](https://github.com/tmux-revamped/tmux-persist-revamped/commit/ec09b9ab8370d2e326f805dbf13eba1d0ab0b967))
+* **ci:** keep node_modules out of coverage gate ([0672add](https://github.com/tmux-revamped/tmux-persist-revamped/commit/0672addf97937308d5e20ca104457c9cd9cac4e7))
+* **restore:** keep a window running a program ([36ed669](https://github.com/tmux-revamped/tmux-persist-revamped/commit/36ed669f85fb7c8735e507240d32c82d344fd921))
+
+### Features
+
+* notify when a save fails ([b9c498c](https://github.com/tmux-revamped/tmux-persist-revamped/commit/b9c498c355048c56c27e6a3a72d8d834f052c9a1))
+
 ## [3.0.0](https://github.com/tmux-revamped/tmux-persist-revamped/compare/v2.0.0...v3.0.0) (2026-12-18)
 
 * feat!: add loss guard, watch, reopen and history ([b5b9822](https://github.com/tmux-revamped/tmux-persist-revamped/commit/b5b9822df631bcd23055643a95c27757fc1e7464))
