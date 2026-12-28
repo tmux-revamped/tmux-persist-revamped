@@ -49,6 +49,7 @@ Guidance for anyone, human or agent, changing tmux-persist-revamped. What it is 
 - A setting `apply` got from the command line or the environment rides, as an option, on every key, popup and hook command; `PERSIST_REVAMPED_CARRIED` lists the ones that ride.
 - An option set to nothing means its default. The bash version kept it as empty, so an empty `interval` turned the timed save off and an empty `ai_resume` turned the resume off; they now mean `15` and `on`.
 - The login agent is written next to a `.bak` copy of the file it replaces.
+- The login agent carries the installer's `PATH`, escaped for the file that holds it, and no path is written into the code. `boot-sync` keeps the recorded `PATH` while the folder tmux was found in is on it, so a server started from a virtual environment never rewrites the agent; `boot-install` always records the current one.
 
 ## Domain rules
 

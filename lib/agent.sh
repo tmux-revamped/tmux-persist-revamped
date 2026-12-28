@@ -19,6 +19,38 @@ persist_agent_path() {
   PERSIST_REVAMPED_AGENT="${HOME}/.config/systemd/user/$1.service"
 }
 
+persist_agent_escape() {
+  if revamped_is_macos; then
+    printf '%s\n' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+    return 0
+  fi
+  printf '%s\n' "$1" | sed -e 's/[\\"]/\\&/g' -e 's/%/%%/g'
+}
+
+persist_agent_recorded() {
+  [ -f "$1" ] || return 0
+  if revamped_is_macos; then
+    sed -n '/<key>PATH<\/key>/{n;s/^ *<string>\(.*\)<\/string>$/\1/p;}' "$1"
+    return 0
+  fi
+  sed -n 's/^Environment="PATH=\(.*\)"$/\1/p' "$1"
+}
+
+persist_agent_search_path() {
+  if [ "$3" = keep ]; then
+    persist_agent_search_path_kept=$(persist_agent_recorded "$1")
+    persist_agent_search_path_folder=$(persist_agent_escape "${2%/*}")
+    case ":${persist_agent_search_path_kept}:" in
+    *":${persist_agent_search_path_folder}:"*)
+      printf '%s\n' "${persist_agent_search_path_kept}"
+      return 0
+      ;;
+    *) ;;
+    esac
+  fi
+  persist_agent_escape "${PATH}"
+}
+
 persist_agent_plist() {
   printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>'
   printf '%s\n' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
@@ -36,6 +68,10 @@ persist_agent_plist() {
     [ -z "${persist_agent_plist_word}" ] || printf '    <string>%s</string>\n' "${persist_agent_plist_word}"
   done
   printf '%s\n' '  </array>'
+  printf '%s\n' '  <key>EnvironmentVariables</key>'
+  printf '%s\n' '  <dict>'
+  printf '    <key>PATH</key>\n    <string>%s</string>\n' "$4"
+  printf '%s\n' '  </dict>'
   printf '%s\n' '  <key>RunAtLoad</key>'
   printf '%s\n' '  <true/>'
   printf '%s\n' '</dict>'
@@ -48,6 +84,7 @@ persist_agent_unit() {
   printf '%s\n' ''
   printf '%s\n' '[Service]'
   printf '%s\n' 'Type=forking'
+  printf 'Environment="PATH=%s"\n' "$3"
   printf 'ExecStart=%s %s\n' "$1" "$2"
   printf 'ExecStop=%s kill-server\n' "$1"
   printf '%s\n' 'KillMode=none'
@@ -105,10 +142,10 @@ persist_agent_write() {
 
 persist_agent_content() {
   if revamped_is_macos; then
-    persist_agent_plist "$1" "$2" "$3"
+    persist_agent_plist "$1" "$2" "$3" "$4"
     return 0
   fi
-  persist_agent_unit "$2" "$3"
+  persist_agent_unit "$2" "$3" "$4"
 }
 
 persist_boot_install() {
@@ -121,8 +158,9 @@ persist_boot_install() {
     revamped_log_error persist_boot_install "no tmux on PATH"
     return 1
   fi
+  persist_boot_install_search=$(persist_agent_search_path "${persist_boot_install_path}" "${persist_boot_install_bin}" "${1:-}")
   persist_opt boot_command
-  persist_boot_install_content=$(persist_agent_content "${persist_boot_install_label}" "${persist_boot_install_bin}" "${PERSIST_REVAMPED_OUT}")
+  persist_boot_install_content=$(persist_agent_content "${persist_boot_install_label}" "${persist_boot_install_bin}" "${PERSIST_REVAMPED_OUT}" "${persist_boot_install_search}")
   persist_boot_install_current=$(cat "${persist_boot_install_path}" 2>/dev/null) || persist_boot_install_current=""
   if [ "${persist_boot_install_current}" != "${persist_boot_install_content}" ] || ! persist_agent_loaded "${persist_boot_install_label}"; then
     persist_agent_write "${persist_boot_install_path}" "${persist_boot_install_content}" || {
@@ -147,7 +185,7 @@ persist_boot_uninstall() {
 persist_boot_sync() {
   persist_opt boot || return
   if [ "${PERSIST_REVAMPED_OUT}" = on ]; then
-    persist_boot_install >/dev/null || return 1
+    persist_boot_install keep >/dev/null || return 1
     return 0
   fi
   persist_boot_uninstall >/dev/null

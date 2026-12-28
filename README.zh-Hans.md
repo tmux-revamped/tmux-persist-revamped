@@ -184,7 +184,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 
 **多个服务器。** 只有默认套接字保存在保存文件夹的顶层。用 `-L name` 启动的服务器保存在 `servers/name/` 下，用 `-S path` 启动的保存在以该路径命名的文件夹下。
 
-**登录代理。** `@persist_revamped_boot` 为 on 时，插件在 macOS 上把 launchd 代理写入 `~/Library/LaunchAgents/`，在 Linux 上把 systemd 用户单元写入 `~/.config/systemd/user/`。它在登录时启动 tmux 服务器，因此启动时恢复在任何终端打开之前运行。被替换的文件会保留为 `NAME.bak`。
+**登录代理。** `@persist_revamped_boot` 为 on 时，插件在 macOS 上把 launchd 代理写入 `~/Library/LaunchAgents/`，在 Linux 上把 systemd 用户单元写入 `~/.config/systemd/user/`。它在登录时启动 tmux 服务器，因此启动时恢复在任何终端打开之前运行。launchd 和 systemd 启动程序时使用很短的 `PATH`，可能找不到 tmux 和插件调用的工具，因此代理会带上安装时的 `PATH`。每次启动时的同步会保留这个 `PATH`，只要它仍能找到 tmux；要记录新的 `PATH`，请在 shell 中运行 `boot-install`。被替换的文件会保留为 `NAME.bak`。
 
 **停止文件。** 恢复带回了有问题的内容时，创建停止文件并启动一个干净的服务器。在文件被删除之前，启动时恢复保持关闭。会话组不会重建：分组的会话会作为独立会话回来。
 

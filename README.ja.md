@@ -184,7 +184,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 
 **複数のサーバー。** デフォルトのソケットだけが保存フォルダーの直下に保存します。`-L name` で起動したサーバーは `servers/name/` に、`-S path` で起動したものはそのパスから付けた名前のフォルダーに保存します。
 
-**ログインエージェント。** `@persist_revamped_boot` が on のとき、macOS では `~/Library/LaunchAgents/` に launchd エージェントを、Linux では `~/.config/systemd/user/` に systemd のユーザーユニットを書きます。ログイン時に tmux サーバーを起動するので、起動時の復元はどのターミナルが開くより前に実行されます。置き換えるファイルは `NAME.bak` として残ります。
+**ログインエージェント。** `@persist_revamped_boot` が on のとき、macOS では `~/Library/LaunchAgents/` に launchd エージェントを、Linux では `~/.config/systemd/user/` に systemd のユーザーユニットを書きます。ログイン時に tmux サーバーを起動するので、起動時の復元はどのターミナルが開くより前に実行されます。launchd と systemd は短い `PATH` でプログラムを起動し、tmux やプラグインが呼ぶツールが見つからないことがあるため、エージェントはインストール時の `PATH` を保持します。起動ごとの同期は、その `PATH` で tmux が見つかる限りそのまま残します。新しい `PATH` を記録するには、シェルから `boot-install` を実行します。置き換えるファイルは `NAME.bak` として残ります。
 
 **停止ファイル。** 復元で壊れたものが戻ったら、停止ファイルを作ってクリーンなサーバーを起動します。ファイルを削除するまで、起動時の復元はオフのままです。セッショングループは作り直されません。グループのセッションは別のセッションとして戻ります。
 

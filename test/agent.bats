@@ -23,6 +23,30 @@ linux_agent() {
   printf '%s/.config/systemd/user/tmux-persist-revamped.service' "${HOME}"
 }
 
+use_path() {
+  PATH="$1"
+}
+
+plist_search_path() {
+  local file
+  file="$(macos_agent)"
+  python3 -c 'import plistlib, sys; print(plistlib.load(open(sys.argv[1], "rb")).get("EnvironmentVariables", {}).get("PATH", ""))' "${file}"
+}
+
+unit_search_path() {
+  local file
+  file="$(linux_agent)"
+  sed -n 's/^Environment="PATH=\(.*\)"$/\1/p' "${file}"
+}
+
+search_path() {
+  if [[ "$1" == Darwin ]]; then
+    plist_search_path
+    return
+  fi
+  unit_search_path
+}
+
 @test "agent - installing on macOS writes a launch agent that runs tmux at load and loads it" {
   # Arrange
   local persist_test_uname=Darwin
@@ -78,6 +102,122 @@ linux_agent() {
   local macos_agent_out
   macos_agent_out="$(macos_agent)"
   [[ ! -e "${macos_agent_out}.bak" ]]
+}
+
+@test "agent - the launch agent carries the PATH of the install, escaped, and never a fixed one" {
+  # Arrange
+  local persist_test_uname=Darwin
+  local folder="${BATS_TEST_TMPDIR}/tools & <more>"
+  mkdir -p "${folder}"
+  use_path "${PATH}:${folder}"
+
+  # Act
+  PERSIST_TEST_UNAME="${persist_test_uname}" tool boot-install
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(plist_search_path)"
+  [[ "${actual}" == *"${PATH}" ]]
+}
+
+@test "agent - the systemd unit carries the PATH of the install, escaped" {
+  # Arrange
+  local persist_test_uname=Linux
+  local folder="${BATS_TEST_TMPDIR}/50% \"off\" \\ more"
+  local escaped="${BATS_TEST_TMPDIR}/50%% \\\"off\\\" \\\\ more"
+  local before="${PATH}"
+  mkdir -p "${folder}"
+  use_path "${PATH}:${folder}"
+
+  # Act
+  PERSIST_TEST_UNAME="${persist_test_uname}" tool boot-install
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(unit_search_path)"
+  [[ "${actual}" == *"${before}:${escaped}" ]]
+}
+
+@test "agent - a server started with the recorded PATH alone finds tmux" {
+  # Arrange
+  local persist_test_uname=Darwin
+  PERSIST_TEST_UNAME="${persist_test_uname}" tool boot-install
+  local recorded
+  recorded="$(plist_search_path)"
+
+  # Act
+  run env -i PATH="${recorded}" /bin/sh -c 'command -v tmux'
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  [[ "${output}" == */tmux ]]
+}
+
+@test "agent - sync keeps the recorded PATH while it still finds tmux, and install records the new one" {
+  # Arrange
+  local uname recorded synced installed
+  local before="${PATH}"
+  local after="${PATH}:${BATS_TEST_TMPDIR}/session"
+  local -a first=() second=() third=()
+  option boot on
+
+  # Act
+  for uname in Darwin Linux; do
+    use_path "${before}"
+    PERSIST_TEST_UNAME="${uname}" tool boot-sync
+    recorded="$(search_path "${uname}")"
+    use_path "${after}"
+    PERSIST_TEST_UNAME="${uname}" PERSIST_TEST_LOADED=1 tool boot-sync
+    synced="$(search_path "${uname}")"
+    PERSIST_TEST_UNAME="${uname}" PERSIST_TEST_LOADED=1 tool boot-install
+    installed="$(search_path "${uname}")"
+    first+=("${recorded}")
+    second+=("${synced}")
+    third+=("${installed}")
+  done
+
+  # Assert
+  [[ "${first[0]}" == *"${before}" && "${first[1]}" == *"${before}" ]]
+  [[ "${second[0]}" == "${first[0]}" && "${second[1]}" == "${first[1]}" ]]
+  [[ "${third[0]}" == *"${after}" && "${third[1]}" == *"${after}" ]]
+}
+
+@test "agent - sync adds the PATH to an agent an older version wrote without one" {
+  # Arrange
+  local persist_test_uname=Darwin
+  local macos_agent_out
+  macos_agent_out="$(macos_agent)"
+  option boot on
+  PERSIST_TEST_UNAME="${persist_test_uname}" tool boot-sync
+  sed '/<key>EnvironmentVariables<\/key>/,/<\/dict>/d' "${macos_agent_out}" >"${WORK}/old.plist"
+  cp -f "${WORK}/old.plist" "${macos_agent_out}"
+
+  # Act
+  PERSIST_TEST_UNAME="${persist_test_uname}" PERSIST_TEST_LOADED=1 tool boot-sync
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(plist_search_path)"
+  [[ "${actual}" == *"${PATH}" ]]
+  cmp "${WORK}/old.plist" "${macos_agent_out}.bak"
+}
+
+@test "agent - sync records the PATH again when the recorded one no longer finds tmux" {
+  # Arrange
+  local persist_test_uname=Linux
+  local linux_agent_out
+  linux_agent_out="$(linux_agent)"
+  option boot on
+  PERSIST_TEST_UNAME="${persist_test_uname}" tool boot-sync
+  sed 's|^Environment=.*|Environment="PATH=/gone/bin"|' "${linux_agent_out}" >"${WORK}/moved.service"
+  cp -f "${WORK}/moved.service" "${linux_agent_out}"
+
+  # Act
+  PERSIST_TEST_UNAME="${persist_test_uname}" PERSIST_TEST_LOADED=1 tool boot-sync
+
+  # Assert
+  actual="$(unit_search_path)"
+  [[ "${actual}" == *"${PATH}" ]]
 }
 
 @test "agent - a changed command rewrites the agent and keeps the old file as a backup" {
