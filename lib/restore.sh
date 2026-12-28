@@ -32,9 +32,13 @@ persist_keep() {
 }
 
 persist_boot_placeholders() {
-  persist_boot_placeholders_list=$(tmux list-panes -a -F "#{session_windows}${PERSIST_REVAMPED_US}#{window_panes}${PERSIST_REVAMPED_US}#{session_name}:#{window_index}${PERSIST_REVAMPED_US}#{window_id}${PERSIST_REVAMPED_US}#{pane_start_command}${PERSIST_REVAMPED_US}#{pane_current_command}" 2>/dev/null) || persist_boot_placeholders_list=""
-  while IFS="${PERSIST_REVAMPED_US}" read -r persist_boot_placeholders_sw persist_boot_placeholders_wp persist_boot_placeholders_target persist_boot_placeholders_id persist_boot_placeholders_start persist_boot_placeholders_cmd; do
+  persist_boot_placeholders_list=$(tmux list-panes -a -F "#{session_windows}${PERSIST_REVAMPED_US}#{window_panes}${PERSIST_REVAMPED_US}#{session_name}:#{window_index}${PERSIST_REVAMPED_US}#{window_id}${PERSIST_REVAMPED_US}#{pane_start_command}${PERSIST_REVAMPED_US}#{pane_current_command}${PERSIST_REVAMPED_US}#{b:default-shell}" 2>/dev/null) || persist_boot_placeholders_list=""
+  while IFS="${PERSIST_REVAMPED_US}" read -r persist_boot_placeholders_sw persist_boot_placeholders_wp persist_boot_placeholders_target persist_boot_placeholders_id persist_boot_placeholders_start persist_boot_placeholders_cmd persist_boot_placeholders_shell; do
     [ "${persist_boot_placeholders_sw}" = 1 ] && [ "${persist_boot_placeholders_wp}" = 1 ] && [ -z "${persist_boot_placeholders_start}" ] || continue
+    if [ "${persist_boot_placeholders_cmd}" != "${persist_boot_placeholders_shell}" ]; then
+      persist_await_shell "${persist_boot_placeholders_id}" || continue
+      persist_boot_placeholders_cmd="${persist_await_shell_cmd}"
+    fi
     printf '%s\t%s\t%s\n' "${persist_boot_placeholders_target}" "${persist_boot_placeholders_id}" "${persist_boot_placeholders_cmd}"
   done <<EOT
 ${persist_boot_placeholders_list}

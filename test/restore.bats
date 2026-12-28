@@ -34,6 +34,12 @@ pane_shows() {
   [[ "${screen}" == *"$2"* ]]
 }
 
+pane_runs() {
+  local program
+  program=$(tmux display-message -p -t "$1" '#{pane_current_command}')
+  [[ "${program}" == "$2" ]]
+}
+
 T=$'\t'
 
 slow_shell() {
@@ -527,6 +533,69 @@ SLOW
   actual="$(tmux list-windows -t test -F '#{window_index}:#{window_name}')"
   [[ "${actual}" == "3:saved" ]]
   tmux has-session -t spare
+}
+
+@test "restore - boot keeps a lone window that runs a program and restores the saved windows beside it" {
+  # Arrange
+  plain_server
+  copy_binary napper
+  tmux send-keys -t test:0 "'${STUBS}/napper' 60" Enter
+  wait_for pane_runs test:0 napper
+  local window
+  window="$(tmux display-message -p -t test:0 '#{window_id}')"
+  synth_save "window${T}test${T}0${T}saved${T}1${T}${T}0" "pane${T}test${T}0${T}0${T}1${T}${WORK}${T}sh${T}${T}"
+  option restore_on_start on
+
+  # Act
+  tool boot
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(tmux display-message -p -t "${window}" '#{pane_current_command}')"
+  [[ "${actual}" == napper ]]
+  actual="$(tmux list-windows -t test -F '#{window_name}')"
+  [[ $'\n'"${actual}"$'\n' == *$'\nsaved\n'* ]]
+}
+
+@test "restore - boot drops a placeholder running a known shell that is not the default one" {
+  # Arrange
+  plain_server
+  local dash_path
+  dash_path="$(type -P dash)"
+  tmux set-option -g default-shell "${dash_path}"
+  synth_save "window${T}test${T}3${T}saved${T}1${T}${T}0"
+  option restore_on_start on
+
+  # Act
+  tool boot
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(tmux list-windows -t test -F '#{window_index}:#{window_name}')"
+  [[ "${actual}" == "3:saved" ]]
+}
+
+@test "restore - boot drops a placeholder running a default shell the plugin does not know" {
+  # Arrange
+  plain_server
+  local dash_path
+  dash_path="$(type -P dash)"
+  cp -f "${dash_path}" "${STUBS}/oddshell"
+  resign_copy "${STUBS}/oddshell"
+  tmux set-option -g default-shell "${STUBS}/oddshell"
+  tmux new-window -d -t test:1
+  tmux kill-window -t test:0
+  wait_for pane_runs test:1 oddshell
+  synth_save "window${T}test${T}3${T}saved${T}1${T}${T}0"
+  option restore_on_start on
+
+  # Act
+  tool boot
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(tmux list-windows -t test -F '#{window_index}:#{window_name}')"
+  [[ "${actual}" == "3:saved" ]]
 }
 
 @test "restore - boot drops the numbered session tmux opened and moves its client to the restored session" {
