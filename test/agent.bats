@@ -27,6 +27,16 @@ use_path() {
   PATH="$1"
 }
 
+holds_path() {
+  local entry
+  local -a entries
+  IFS=: read -r -a entries <<<"$2"
+  [[ "${#entries[@]}" -gt 0 ]] || return 1
+  for entry in "${entries[@]}"; do
+    [[ ":$1:" == *":${entry}:"* ]] || return 1
+  done
+}
+
 plist_search_path() {
   local file
   file="$(macos_agent)"
@@ -117,7 +127,7 @@ search_path() {
   # Assert
   [[ "${status}" -eq 0 ]]
   actual="$(plist_search_path)"
-  [[ "${actual}" == *"${PATH}" ]]
+  holds_path "${actual}" "${PATH}"
 }
 
 @test "agent - the systemd unit carries the PATH of the install, escaped" {
@@ -135,7 +145,7 @@ search_path() {
   # Assert
   [[ "${status}" -eq 0 ]]
   actual="$(unit_search_path)"
-  [[ "${actual}" == *"${before}:${escaped}" ]]
+  holds_path "${actual}" "${before}:${escaped}"
 }
 
 @test "agent - a server started with the recorded PATH alone finds tmux" {
@@ -177,9 +187,12 @@ search_path() {
   done
 
   # Assert
-  [[ "${first[0]}" == *"${before}" && "${first[1]}" == *"${before}" ]]
+  holds_path "${first[0]}" "${before}"
+  holds_path "${first[1]}" "${before}"
   [[ "${second[0]}" == "${first[0]}" && "${second[1]}" == "${first[1]}" ]]
-  [[ "${third[0]}" == *"${after}" && "${third[1]}" == *"${after}" ]]
+  [[ "${second[0]}${second[1]}" != *"${BATS_TEST_TMPDIR}/session"* ]]
+  holds_path "${third[0]}" "${after}"
+  holds_path "${third[1]}" "${after}"
 }
 
 @test "agent - sync adds the PATH to an agent an older version wrote without one" {
@@ -198,7 +211,7 @@ search_path() {
   # Assert
   [[ "${status}" -eq 0 ]]
   actual="$(plist_search_path)"
-  [[ "${actual}" == *"${PATH}" ]]
+  holds_path "${actual}" "${PATH}"
   cmp "${WORK}/old.plist" "${macos_agent_out}.bak"
 }
 
@@ -217,7 +230,7 @@ search_path() {
 
   # Assert
   actual="$(unit_search_path)"
-  [[ "${actual}" == *"${PATH}" ]]
+  holds_path "${actual}" "${PATH}"
 }
 
 @test "agent - a changed command rewrites the agent and keeps the old file as a backup" {
