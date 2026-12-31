@@ -54,3 +54,60 @@ load "${BATS_TEST_DIRNAME:-.}/tmux_helpers.bash"
   run ps -p "${server_pid}"
   [[ "${status}" -eq 1 ]]
 }
+
+ended_pid() {
+  local pid
+  sh -c 'exit 0' &
+  pid=$!
+  wait "${pid}"
+  printf '%s' "${pid}"
+}
+
+server_gone() {
+  local tries=0
+  while kill -0 "$1" 2>/dev/null && ((tries < 200)); do
+    sleep 0.01
+    tries=$((tries + 1))
+  done
+  ! kill -0 "$1" 2>/dev/null
+}
+
+@test "tmux_helpers - setup stops a test server whose run ended without its teardown" {
+  # Arrange
+  local orphan server_pid gone
+  orphan="/tmp/tmux-plugin-test-$(ended_pid)-${RANDOM}"
+  command tmux -S "${orphan}" -f /dev/null new-session -d -s orphan 3>&-
+  server_pid="$(command tmux -S "${orphan}" display-message -p '#{pid}')"
+
+  # Act
+  setup_tmux_server
+
+  # Assert
+  if server_gone "${server_pid}"; then
+    gone=yes
+  fi
+  command tmux -S "${orphan}" kill-server 2>/dev/null || true
+  teardown_tmux_server
+  [[ "${gone}" == yes ]]
+  [[ ! -e "${orphan}" ]]
+}
+
+@test "tmux_helpers - setup leaves the server of a test that is still running" {
+  # Arrange
+  local running server_pid alive
+  running="/tmp/tmux-plugin-test-${BASHPID:-$$}-running${RANDOM}"
+  command tmux -S "${running}" -f /dev/null new-session -d -s running 3>&-
+  server_pid="$(command tmux -S "${running}" display-message -p '#{pid}')"
+
+  # Act
+  setup_tmux_server
+
+  # Assert
+  if kill -0 "${server_pid}" 2>/dev/null; then
+    alive=yes
+  fi
+  command tmux -S "${running}" kill-server
+  rm -f "${running}"
+  teardown_tmux_server
+  [[ "${alive}" == yes ]]
+}

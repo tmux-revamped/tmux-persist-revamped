@@ -7,11 +7,25 @@ done
 
 unset TMUX TMUX_PANE
 export REVAMPED_TEST_COLS=0
-TMUX_SOCKET="/tmp/tmux-plugin-test-${BASHPID}-${RANDOM}"
+TMUX_SOCKET="/tmp/tmux-plugin-test-${BASHPID:-$$}-${RANDOM}"
 TMUX_TEST_BIN="$(type -P tmux)" || TMUX_TEST_BIN=tmux
 
+stop_orphan_servers() {
+  local socket owner
+  for socket in /tmp/tmux-plugin-test-*; do
+    [[ -S "${socket}" && -O "${socket}" ]] || continue
+    owner="${socket#/tmp/tmux-plugin-test-}"
+    owner="${owner%%-*}"
+    [[ "${owner}" =~ ^[0-9]+$ ]] || continue
+    ! kill -0 "${owner}" 2>/dev/null || continue
+    "${TMUX_TEST_BIN}" -S "${socket}" kill-server 2>/dev/null || true
+    rm -f "${socket}"
+  done
+}
+
 setup_tmux_server() {
-  command tmux -S "${TMUX_SOCKET}" -f /dev/null new-session -d -s test -x 200 -y 50 2>/dev/null
+  stop_orphan_servers
+  command tmux -S "${TMUX_SOCKET}" -f /dev/null new-session -d -s test -x 200 -y 50 2>/dev/null 3>&-
   command tmux -S "${TMUX_SOCKET}" set-option -g assume-paste-time 0
   sleep 0.1
 }
