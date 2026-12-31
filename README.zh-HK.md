@@ -184,7 +184,7 @@ set -g @persist_revamped_processes 'lazygit k9s'
 
 **多個伺服器。** 只有預設通訊端儲存在儲存資料夾的頂層。用 `-L name` 啟動的伺服器儲存在 `servers/name/` 下，用 `-S path` 啟動的儲存在以該路徑命名的資料夾下。
 
-**登入代理程式。** `@persist_revamped_boot` 為 on 時，插件在 macOS 上把 launchd 代理程式寫入 `~/Library/LaunchAgents/`，在 Linux 上把 systemd 使用者單元寫入 `~/.config/systemd/user/`。它在登入時啟動 tmux 伺服器，因此啟動時還原在任何終端機開啟之前執行。launchd 和 systemd 啟動程式時使用很短的 `PATH`，可能找不到 tmux 和插件呼叫的工具，因此代理程式會帶上安裝時的 `PATH`。每次啟動時的同步會保留這個 `PATH`，只要它仍能找到 tmux；要記錄新的 `PATH`，請在 shell 中執行 `boot-install`。被取代的檔案會保留為 `NAME.bak`。
+**登入代理程式。** `@persist_revamped_boot` 為 on 時，插件在 macOS 上把 launchd 代理程式寫入 `~/Library/LaunchAgents/`，在 Linux 上把 systemd 使用者單元寫入 `~/.config/systemd/user/`。它在登入時啟動 tmux 伺服器，因此啟動時還原在任何終端機開啟之前執行。在 macOS 上，代理程式把 `ProcessType` 設為 `Interactive`：launchd 會限制沒有這一項的代理程式使用 CPU 和磁碟，而在 tmux 中啟動的每個程式都會繼承這個限制。正在運行的伺服器保持啟動時的限制，因此改動在 tmux 重新啟動後生效。launchd 和 systemd 啟動程式時使用很短的 `PATH`，可能找不到 tmux 和插件呼叫的工具，因此代理程式會帶上安裝時的 `PATH`。每次啟動時的同步會保留這個 `PATH`，只要它仍能找到 tmux；要記錄新的 `PATH`，請在 shell 中執行 `boot-install`。被取代的檔案會保留為 `NAME.bak`。
 
 **停止檔案。** 還原帶回了有問題的內容時，建立停止檔案並啟動一個乾淨的伺服器。在檔案被刪除之前，啟動時還原保持關閉。工作階段群組不會重建：分組的工作階段會作為獨立的工作階段回來。
 

@@ -74,6 +74,8 @@ persist_agent_plist() {
   printf '%s\n' '  </dict>'
   printf '%s\n' '  <key>RunAtLoad</key>'
   printf '%s\n' '  <true/>'
+  printf '%s\n' '  <key>ProcessType</key>'
+  printf '%s\n' '  <string>Interactive</string>'
   printf '%s\n' '</dict>'
   printf '%s\n' '</plist>'
 }

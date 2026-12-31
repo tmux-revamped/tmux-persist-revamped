@@ -43,6 +43,17 @@ plist_search_path() {
   python3 -c 'import plistlib, sys; print(plistlib.load(open(sys.argv[1], "rb")).get("EnvironmentVariables", {}).get("PATH", ""))' "${file}"
 }
 
+plist_process_type() {
+  local file
+  file="$(macos_agent)"
+  python3 -c 'import plistlib, sys; print(plistlib.load(open(sys.argv[1], "rb")).get("ProcessType", ""))' "${file}"
+}
+
+write_agent_without_process_type() {
+  sed -e '/<key>ProcessType<\/key>/{' -e 'N' -e 'd' -e '}' "$1" >"$2"
+  cp -f "$2" "$1"
+}
+
 unit_search_path() {
   local file
   file="$(linux_agent)"
@@ -213,6 +224,63 @@ search_path() {
   actual="$(plist_search_path)"
   holds_path "${actual}" "${PATH}"
   cmp "${WORK}/old.plist" "${macos_agent_out}.bak"
+}
+
+@test "agent - the macOS launch agent runs tmux as an interactive process" {
+  # Arrange
+  local persist_test_uname=Darwin
+
+  # Act
+  PERSIST_TEST_UNAME="${persist_test_uname}" tool boot-install
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(plist_process_type)"
+  [[ "${actual}" == Interactive ]]
+}
+
+@test "agent - sync makes an agent an older version wrote without a process type interactive" {
+  # Arrange
+  local persist_test_uname=Darwin
+  local macos_agent_out
+  macos_agent_out="$(macos_agent)"
+  option boot on
+  PERSIST_TEST_UNAME="${persist_test_uname}" tool boot-sync
+  write_agent_without_process_type "${macos_agent_out}" "${WORK}/old.plist"
+
+  # Act
+  PERSIST_TEST_UNAME="${persist_test_uname}" PERSIST_TEST_LOADED=1 tool boot-sync
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  actual="$(plist_process_type)"
+  [[ "${actual}" == Interactive ]]
+  cmp "${WORK}/old.plist" "${macos_agent_out}.bak"
+  actual="$(cat "${BATS_TEST_TMPDIR}/launchctl.calls")"
+  [[ "${actual}" == *"load ${macos_agent_out}"* ]]
+}
+
+@test "agent - a second sync after the process type upgrade changes nothing" {
+  # Arrange
+  local persist_test_uname=Darwin
+  local macos_agent_out
+  macos_agent_out="$(macos_agent)"
+  option boot on
+  PERSIST_TEST_UNAME="${persist_test_uname}" tool boot-sync
+  write_agent_without_process_type "${macos_agent_out}" "${WORK}/old.plist"
+  PERSIST_TEST_UNAME="${persist_test_uname}" PERSIST_TEST_LOADED=1 tool boot-sync
+  cp -f "${macos_agent_out}" "${WORK}/upgraded.plist"
+  : >"${BATS_TEST_TMPDIR}/launchctl.calls"
+
+  # Act
+  PERSIST_TEST_UNAME="${persist_test_uname}" PERSIST_TEST_LOADED=1 tool boot-sync
+
+  # Assert
+  [[ "${status}" -eq 0 ]]
+  cmp "${WORK}/upgraded.plist" "${macos_agent_out}"
+  [[ ! -e "${macos_agent_out}.bak.1" ]]
+  actual="$(cat "${BATS_TEST_TMPDIR}/launchctl.calls")"
+  [[ ! -s "${BATS_TEST_TMPDIR}/launchctl.calls" || "${actual}" == "list tmux-persist-revamped" ]]
 }
 
 @test "agent - sync records the PATH again when the recorded one no longer finds tmux" {
