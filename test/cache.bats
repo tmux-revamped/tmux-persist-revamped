@@ -200,6 +200,99 @@ wait_until_stored() {
   [[ "${actual}" == "fresh" ]]
   actual="$(stored @test_rev_percent_lock)"
   [[ "${actual}" == "0" ]]
+  actual="$(stored @test_rev_percent_lock_ts)"
+  [[ "${actual}" == "" ]]
+}
+
+@test "cache.sh - refresh runs nothing while another run holds a fresh claim" {
+  # Arrange
+  store @test_rev_percent_lock_ts 1000000
+  local now=1000005
+
+  # Act
+  REVAMPED_TEST_NOW="${now}" lib_run cache 'worker() { revamped_cache_set percent new; }; revamped_cache_refresh_if_stale percent 1 worker'
+
+  # Assert
+  actual="$(stored @test_rev_percent)"
+  [[ "${actual}" == "" ]]
+  actual="$(stored @test_rev_percent_lock_ts)"
+  [[ "${actual}" == "1000000" ]]
+}
+
+@test "cache.sh - refresh takes over a claim older than the max run" {
+  # Arrange
+  store @test_rev_percent_lock_ts 1000000
+  local now=1000030
+
+  # Act
+  REVAMPED_TEST_NOW="${now}" lib_run cache 'worker() { revamped_cache_set percent new; }; revamped_cache_refresh_if_stale percent 1 worker'
+
+  # Assert
+  actual="$(stored @test_rev_percent)"
+  [[ "${actual}" == "new" ]]
+  actual="$(stored @test_rev_percent_lock_ts)"
+  [[ "${actual}" == "" ]]
+}
+
+@test "cache.sh - refresh runs nothing when the value turned fresh before its claim" {
+  # Arrange
+  mkdir -p "${BATS_TEST_TMPDIR}/stubs"
+  printf '#!/bin/sh\n{ set +x; } 2>/dev/null\ncase "$*" in *" -o "*) printf 1000000 >"%s/g.-._test_rev_percent_ts" ;; *) ;; esac\nexec "%s" "$@"\n' \
+    "${REVAMPED_TEST_TMUX_DIR}" "${BATS_TEST_DIRNAME}/bin/tmux" >"${BATS_TEST_TMPDIR}/stubs/tmux"
+  chmod +x "${BATS_TEST_TMPDIR}/stubs/tmux"
+
+  # Act
+  lib_run cache 'worker() { revamped_cache_set percent new; }; revamped_cache_refresh_if_stale percent 5 worker'
+
+  # Assert
+  actual="$(stored @test_rev_percent)"
+  [[ "${actual}" == "" ]]
+  actual="$(stored @test_rev_percent_lock_ts)"
+  [[ "${actual}" == "" ]]
+}
+
+@test "cache.sh - refresh releases its claim and fails when it cannot mark the lock" {
+  # Arrange
+  mkdir -p "${BATS_TEST_TMPDIR}/stubs"
+  printf '#!/bin/sh\n{ set +x; } 2>/dev/null\ncase "$*" in *"@test_rev_percent_lock 1") exit 1 ;; *) ;; esac\nexec "%s" "$@"\n' \
+    "${BATS_TEST_DIRNAME}/bin/tmux" >"${BATS_TEST_TMPDIR}/stubs/tmux"
+  chmod +x "${BATS_TEST_TMPDIR}/stubs/tmux"
+
+  # Act
+  lib_run cache 'worker() { revamped_cache_set percent new; }; revamped_cache_refresh_if_stale percent 5 worker'
+
+  # Assert
+  [[ "${status}" -eq 1 ]]
+  actual="$(stored @test_rev_percent)"
+  [[ "${actual}" == "" ]]
+  actual="$(stored @test_rev_percent_lock_ts)"
+  [[ "${actual}" == "" ]]
+}
+
+@test "cache.sh - ten refreshes started together run the worker once" {
+  # Arrange
+  local script="${BATS_TEST_TMPDIR}/race.sh" calls="${BATS_TEST_TMPDIR}/calls" pids=() pid count
+  cat >"${script}" <<'RACE'
+[ -n "${ZSH_VERSION:-}" ] && emulate sh
+REVAMPED_LIB=$1
+race_calls=$2
+. "${REVAMPED_LIB}/cache.sh"
+worker() { printf 'x\n' >>"${race_calls}"; revamped_cache_set percent fresh; }
+revamped_cache_refresh_if_stale percent 60 worker
+RACE
+
+  # Act
+  while ((${#pids[@]} < 10)); do
+    ${REVAMPED_TEST_SHELL:-sh} "${script}" "${BATS_TEST_DIRNAME}/../lib" "${calls}" &
+    pids+=("$!")
+  done
+  for pid in "${pids[@]}"; do
+    wait "${pid}"
+  done
+
+  # Assert
+  count=$(awk 'END { print NR }' "${calls}")
+  [[ "${count}" == "1" ]]
 }
 
 @test "cache.sh - refresh does nothing while fresh" {

@@ -10,6 +10,7 @@ REVAMPED_CACHE_PREFIX="${REVAMPED_CACHE_PREFIX:-tmux_plugin}"
 REVAMPED_CACHE_MAX_RUN_DEFAULT=20
 REVAMPED_CACHE_MAX_RUN="${REVAMPED_CACHE_MAX_RUN:-${REVAMPED_CACHE_MAX_RUN_DEFAULT}}"
 REVAMPED_CACHE_NEVER_AGE=999999999
+REVAMPED_CACHE_LIMIT="${REVAMPED_CACHE_MAX_RUN_DEFAULT}"
 
 revamped_cache_now() {
   date +%s 2>/dev/null || printf '0\n'
@@ -54,17 +55,34 @@ revamped_cache_is_fresh() {
 }
 
 revamped_cache_clear_lock() {
+  tmux set-option -gu "@${REVAMPED_CACHE_PREFIX}_$1_lock_ts" 2>/dev/null || return
   revamped_tmux_set "@${REVAMPED_CACHE_PREFIX}_$1_lock" 0
+}
+
+revamped_cache_max_run() {
+  REVAMPED_CACHE_LIMIT="${REVAMPED_CACHE_MAX_RUN}"
+  revamped_cache_is_number "${REVAMPED_CACHE_LIMIT}" || REVAMPED_CACHE_LIMIT="${REVAMPED_CACHE_MAX_RUN_DEFAULT}"
 }
 
 revamped_cache_should_refresh() {
   revamped_cache_is_fresh "$1" "$2" && return 1
   revamped_cache_should_refresh_lock=$(revamped_cache_get "$1_lock")
   [ "${revamped_cache_should_refresh_lock}" = 1 ] || return 0
-  revamped_cache_should_refresh_limit="${REVAMPED_CACHE_MAX_RUN}"
-  revamped_cache_is_number "${revamped_cache_should_refresh_limit}" || revamped_cache_should_refresh_limit="${REVAMPED_CACHE_MAX_RUN_DEFAULT}"
+  revamped_cache_max_run
   revamped_cache_measure "$1_lock"
-  [ "${revamped_cache_measure_age}" -ge "${revamped_cache_should_refresh_limit}" ]
+  [ "${revamped_cache_measure_age}" -ge "${REVAMPED_CACHE_LIMIT}" ]
+}
+
+revamped_cache_claim() {
+  revamped_cache_claim_name="@${REVAMPED_CACHE_PREFIX}_$1_lock_ts"
+  revamped_cache_claim_now=$(revamped_cache_now)
+  tmux set-option -g -o "${revamped_cache_claim_name}" "${revamped_cache_claim_now}" 2>/dev/null && return 0
+  revamped_cache_claim_held=$(tmux show-option -gqv "${revamped_cache_claim_name}" 2>/dev/null) || revamped_cache_claim_held=""
+  revamped_cache_is_number "${revamped_cache_claim_held}" || revamped_cache_claim_held=0
+  revamped_cache_max_run
+  [ "$((revamped_cache_claim_now - revamped_cache_claim_held))" -ge "${REVAMPED_CACHE_LIMIT}" ] || return 1
+  tmux set-option -gu "${revamped_cache_claim_name}" 2>/dev/null || return
+  tmux set-option -g -o "${revamped_cache_claim_name}" "${revamped_cache_claim_now}" 2>/dev/null
 }
 
 revamped_cache_spawn_run() {
@@ -81,8 +99,16 @@ revamped_cache_spawn() {
 revamped_cache_refresh_if_stale() {
   revamped_cache_refresh_if_stale_key="$1"
   revamped_cache_should_refresh "$1" "$2" || return 0
+  revamped_cache_claim "$1" || return 0
+  if revamped_cache_is_fresh "$1" "$2"; then
+    revamped_cache_clear_lock "$1"
+    return
+  fi
   shift 2
-  revamped_cache_set "${revamped_cache_refresh_if_stale_key}_lock" 1 || return
+  if ! revamped_tmux_set "@${REVAMPED_CACHE_PREFIX}_${revamped_cache_refresh_if_stale_key}_lock" 1; then
+    revamped_cache_clear_lock "${revamped_cache_refresh_if_stale_key}"
+    return 1
+  fi
   if [ -n "${REVAMPED_CACHE_SYNC:-}" ]; then
     revamped_cache_refresh_if_stale_status=0
     "$@" || revamped_cache_refresh_if_stale_status=$?

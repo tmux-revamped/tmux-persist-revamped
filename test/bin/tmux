@@ -54,6 +54,7 @@ target=-
 unset_option=0
 append=0
 value_only=0
+only_new=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
   -t)
@@ -65,6 +66,7 @@ while [ "$#" -gt 0 ]; do
     case "$1" in *u*) unset_option=1 ;; *) ;; esac
     case "$1" in *v*) value_only=1 ;; *) ;; esac
     case "$1" in *a*) append=1 ;; *) ;; esac
+    case "$1" in *o*) only_new=1 ;; *) ;; esac
     shift
     ;;
   *) break ;;
@@ -76,6 +78,11 @@ set-option)
   file="$(key "${scope}.${target}.$1")"
   if [ "${unset_option}" = 1 ]; then
     rm -f "${file}"
+  elif [ "${only_new}" = 1 ]; then
+    if ! (set -C && printf '%s' "${2:-}" >"${file}") 2>/dev/null; then
+      printf 'already set: %s\n' "$1" >&2
+      exit 1
+    fi
   elif [ "${append}" = 1 ]; then
     printf '%s' "${2:-}" >>"${file}"
   else
