@@ -86,10 +86,10 @@ Guidance for anyone, human or agent, changing tmux-persist-revamped. What it is 
 
 ## Gaps against FAMILY.md
 
-As of 2026-11-29:
+As of 2026-12-31:
 
 - The screens are written and not recorded: `screens/*.png` and `screens/hero.gif` do not exist until `make screens` runs, so the README gallery shows nothing yet.
-- No tape shows `closed`, `reopen`, the watch, the loss grace, the name guard, the boot drop or a typed replay yet.
+- No tape shows the watch, the loss grace, the name guard, the boot drop or a typed replay yet.
 - The daemon's restart at the ticker's tick cap has no test, because the entry point clears `REVAMPED_TICKER_MAX_TICKS`.
 - `slots`, `preview` and `verify` print the text of the bash version and have no `--json` form.
 - With a `default-command` that replaces the shell with another program, a pane reads as a shell for the instant before that happens, and a restore that looks then types the saved program into it.

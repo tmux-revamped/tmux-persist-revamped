@@ -23,3 +23,9 @@ tab=$(printf '\t')
   printf 'pane%snotes%s0%s0%s1%s%s/work/notes%ssh%s%s\n' "${tab}" "${tab}" "${tab}" "${tab}" "${tab}" "${demo}" "${tab}" "${tab}" "${tab}"
   printf 'header%s1%s%s/home%s1700000000\n' "${tab}" "${tab}" "${demo}" "${tab}"
 } >"${demo}/home/.local/state/tmux/persist/servers/revamped-screens/last.txt"
+mkdir -p "${demo}/home/.local/share/tmux/resurrect"
+{
+  printf 'pane%sscratch%s1%s1%s:*%s0%sshell%s:%s/work/notes%s1%ssh%s:\n' "${tab}" "${tab}" "${tab}" "${tab}" "${tab}" "${tab}" "${tab}" "${demo}" "${tab}" "${tab}" "${tab}"
+  printf 'window%sscratch%s1%s:shell%s1%s:*%sb25d,80x24,0,0,0%s:\n' "${tab}" "${tab}" "${tab}" "${tab}" "${tab}" "${tab}" "${tab}"
+  printf 'state%sscratch%s\n' "${tab}" "${tab}"
+} >"${demo}/home/.local/share/tmux/resurrect/last"
