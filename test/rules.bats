@@ -7,6 +7,7 @@ source "${BATS_TEST_DIRNAME:-.}/persist_helpers.bash"
 
 setup() {
   harness_setup
+  persist_rm_stand_in
 }
 
 @test "rules - escape doubles a backslash and writes a tab and a newline as letters" {

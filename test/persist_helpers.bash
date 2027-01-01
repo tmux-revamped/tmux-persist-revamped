@@ -23,6 +23,7 @@ exit 0"
   persist_stand_in uname "if [ \"\$1\" = -s ] && [ -n \"\${PERSIST_TEST_UNAME:-}\" ]; then printf \"%s\\n\" \"\${PERSIST_TEST_UNAME}\"; exit 0; fi
 exec /usr/bin/uname \"\$@\""
   persist_stand_in lsof 'exit 0'
+  persist_rm_stand_in
   PATH="${STUBS}:${PATH}"
   export PATH
   WORK="$(cd "${WORK}" && pwd -P)"
@@ -72,6 +73,16 @@ hide_tools() {
   done
   PATH="${STUBS}:${farm}"
   export PATH
+}
+
+persist_rm_stand_in() {
+  local stubs="${BATS_TEST_TMPDIR:?}/stubs" clean="" folder
+  local IFS=:
+  for folder in ${PATH}; do
+    [[ "${folder}" == "${stubs}" ]] || clean="${clean:+${clean}:}${folder}"
+  done
+  unset IFS
+  persist_stand_in rm "PATH='${clean}' exec rm \"\$@\""
 }
 
 persist_stand_in() {
