@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.1.1](https://github.com/tmux-revamped/tmux-persist-revamped/compare/v3.1.0...v3.1.1) (2027-01-01)
+
+### Bug Fixes
+
+* **agent:** run the macOS login agent interactive ([6665e23](https://github.com/tmux-revamped/tmux-persist-revamped/commit/6665e23e3728fa2470634686bab90ebbb45feaf8))
+* **cache:** claim the refresh lock atomically ([545b5a6](https://github.com/tmux-revamped/tmux-persist-revamped/commit/545b5a65b04f8166f2fd8879297f101236594ad2))
+
 ## [3.1.0](https://github.com/tmux-revamped/tmux-persist-revamped/compare/v3.0.0...v3.1.0) (2026-12-28)
 
 ### Bug Fixes
